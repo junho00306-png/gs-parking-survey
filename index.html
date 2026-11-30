@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1e3a8a">
-<title>주차실태 현장조사 v0.2.10 배포본 2026-11-30</title>
+<title>주차실태 현장조사 v0.2.11 배포본 2026-11-30</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
@@ -199,7 +199,7 @@ table.sum th{background:var(--g1);font-weight:700}
 <body>
 <div id="app">
   <div id="hdr">
-    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.10</span></div>
+    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.11</span></div>
     <span class="chip" id="gpsChip">GPS 대기</span>
   </div>
   <div id="bar">
@@ -293,9 +293,10 @@ table.sum th{background:var(--g1);font-weight:700}
 /* =========================================================
    주차장 수급 및 안전관리 실태조사 — 주차실태(수요) 사진조사 앱
    - 자료는 이 기기 브라우저(IndexedDB)에만 저장. 외부 전송 없음.
+   - v0.2.11: 흔들림 적은 순간 촬영 — 셔터 뒤 최대 0.3초 동안 자이로로 폰 흔들림을 보고 가장 안정된 화면을 저장.
    - v0.2.8: 사진조사 전용. 주차시설·안전 조사는 별도 앱(광산구 주차시설조사), 직접입력 수요조사 화면은 뺌(예전 기록은 보관·내보내기 가능).
    ========================================================= */
-const APP = { name: 'pk-field', ver: '0.2.10', schema: 2 };
+const APP = { name: 'pk-field', ver: '0.2.11', schema: 2 };
 const SRC_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;   // 배포용 파일을 만들 때 쓰는 앱 원본
 /* 배포본 키 가림: 파일을 메모장으로 열었을 때 키가 그대로 보이지 않게 하는 정도(보안 장치 아님 — 지도 요청 주소에는 키가 실림) */
 function obf(t) { const s = Math.random().toString(36).slice(2, 10); const d = Array.from(t, (c, i) => c.charCodeAt(0) ^ s.charCodeAt(i % s.length)); return btoa(JSON.stringify({ s, d })); }
@@ -944,7 +945,7 @@ async function camOpen() {
     CAM.track = CAM.stream.getVideoTracks()[0];
     let caps = {}; try { caps = CAM.track.getCapabilities ? CAM.track.getCapabilities() : {}; } catch (e) {}
     CAM.torch = false; $('camTorch').style.display = caps.torch ? '' : 'none'; $('camTorch').classList.remove('on');
-    zoomSetup(caps);
+    zoomSetup(caps); stbStart();
   } catch (e) {
     $('camMsg').textContent = '카메라를 열 수 없습니다 — ' + (e && e.name === 'NotAllowedError' ? '카메라 권한을 허용하세요 (주소창 왼쪽 자물쇠 > 권한)' : (e && e.message || e));
     evt('camError', { msg: String(e && e.message || e) });
@@ -995,7 +996,7 @@ async function zoomTo(z, quiet) {
   const end = e => { if (ZM.pinch && e.touches.length < 2) { ZM.pinch = null; ZM.pinchAt = Date.now(); } };
   w.addEventListener('touchend', end); w.addEventListener('touchcancel', end);
 })();
-function camClose() { if (CAM.stream) CAM.stream.getTracks().forEach(t => t.stop()); CAM.stream = null; CAM.track = null; const v = $('camV'); if (v) v.srcObject = null; }
+function camClose() { stbStop(); if (CAM.stream) CAM.stream.getTracks().forEach(t => t.stop()); CAM.stream = null; CAM.track = null; const v = $('camV'); if (v) v.srcObject = null; }
 async function wakeOn() { try { if (navigator.wakeLock && !CAM.wake) { CAM.wake = await navigator.wakeLock.request('screen'); CAM.wake.addEventListener('release', () => { CAM.wake = null; }); } } catch (e) {} }
 function wakeOff() { try { CAM.wake && CAM.wake.release(); } catch (e) {} CAM.wake = null; }
 async function torchToggle() {
@@ -1009,17 +1010,52 @@ document.addEventListener('visibilitychange', () => {
   else { evt('visible'); camOpen(); wakeOn(); }
 });
 
+/* ----- 흔들림 적은 순간 촬영 v0.2.11 -----
+   셔터를 누르면 자이로(폰 회전 속도)를 보며 최대 0.3초 안에서 가장 덜 흔들린 화면을 저장. 충분히 안정되면 바로 저장
+   확대할수록 같은 흔들림도 사진에서 커지므로 '충분히 안정' 기준을 배율만큼 엄격하게 함
+   자이로는 카메라가 열려 있을 때만 받음(배터리 영향 거의 없음). 자이로가 없거나 권한을 안 주면 예전처럼 누른 순간 저장
+   아이폰은 첫 셔터 때 동작 센서 권한을 묻고, 허용하면 다음 사진부터 적용 */
+const STB = { on: false, w: 0, t: 0, asked: false, MAX: 300, OK: 3 };   // w: 최근 회전 속도(°/초, 약 30ms 평활), t: 마지막 센서 값 시각
+function stbMotion(e) {
+  const r = e.rotationRate; if (!r || r.alpha == null) return;
+  const w = Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0), now = performance.now();
+  STB.w = now - STB.t < 200 ? STB.w * 0.5 + w * 0.5 : w; STB.t = now;
+}
+function stbListen() { if (!STB.on) { window.addEventListener('devicemotion', stbMotion); STB.on = true; } }
+function stbStart() { if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission !== 'function') stbListen(); }
+function stbStop() { if (STB.on) window.removeEventListener('devicemotion', stbMotion); STB.on = false; STB.t = 0; }
+function stbAsk() {   // 아이폰: 사용자가 누른 순간에만 권한을 물을 수 있음
+  if (STB.asked || STB.on || !window.DeviceMotionEvent || typeof DeviceMotionEvent.requestPermission !== 'function') return;
+  STB.asked = true; DeviceMotionEvent.requestPermission().then(r => { if (r === 'granted' && CAM.stream) stbListen(); }).catch(() => {});
+}
+const stbFrame = (v, max) => new Promise(res => { const to = setTimeout(res, Math.max(0, Math.min(100, max))); const go = () => { clearTimeout(to); res(); }; v.requestVideoFrameCallback ? v.requestVideoFrameCallback(go) : requestAnimationFrame(go); });
+async function stbGrab(v, draw) {   // draw(): 지금 화면을 캔버스에 그림. 반환: 저장한 순간의 회전 속도(°/초)와 누른 뒤 걸린 시간(ms)
+  const t0 = performance.now();
+  if (!STB.on || t0 - STB.t > 250) { draw(); return { w: null, ms: 0 }; }
+  const ok = STB.OK / Math.max(1, ZM.z / ZM.base);
+  let best = Infinity, bt = t0;
+  for (;;) {
+    const w = STB.w, now = performance.now();
+    if (w < best) { best = w; bt = now; draw(); }
+    if (best <= ok || now - t0 >= STB.MAX) break;
+    await stbFrame(v, t0 + STB.MAX - performance.now());
+  }
+  return { w: best, ms: Math.round(bt - t0) };
+}
+
 /* 촬영 */
 async function shoot() {
   if (CAM.busy || !CAM.sess) return;
   const v = $('camV'); if (!v.videoWidth) { toast('카메라 준비 중입니다'); return; }
-  CAM.busy = true;
+  CAM.busy = true; stbAsk();
   try {
-    const t = Date.now(), g = gBest(t);
+    const t0 = Date.now();
     const dz = ZM.hw ? 1 : Math.max(1, ZM.z), sw = v.videoWidth / dz, sh0 = v.videoHeight / dz, sx = (v.videoWidth - sw) / 2, sy = (v.videoHeight - sh0) / 2;   // 화면 확대(디지털 줌)일 때는 보이는 가운데 부분만 저장
     const k = Math.min(1, 1920 / Math.max(sw, sh0)), c = document.createElement('canvas');
     c.width = Math.round(sw * k); c.height = Math.round(sh0 * k);
-    c.getContext('2d').drawImage(v, sx, sy, sw, sh0, 0, 0, c.width, c.height);
+    const cx = c.getContext('2d'), st = await stbGrab(v, () => cx.drawImage(v, sx, sy, sw, sh0, 0, 0, c.width, c.height));
+    if (!CAM.sess) return;   // 기다리는 사이 조사를 끝낸 경우
+    const t = t0 + st.ms, g = gBest(t);
     const fl = $('camFlash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); vibe(25);
     const tc = document.createElement('canvas'), tk = 96 / Math.max(c.width, c.height); tc.width = Math.round(c.width * tk); tc.height = Math.round(c.height * tk);
     tc.getContext('2d').drawImage(c, 0, 0, tc.width, tc.height);
@@ -1029,7 +1065,8 @@ async function shoot() {
     const s = CAM.sess, seq = (s.n || 0) + 1, id = `${s.id}-${pad(seq, 5)}`;
     const sh = { id, sessId: s.id, seq, t, tl: nowLocal(new Date(t)), lat: g ? +g.lat.toFixed(7) : null, lng: g ? +g.lng.toFixed(7) : null, acc: g ? g.acc : null, gAge: g ? t - g.t : null,
       label: '', grp: null, ex: false, del: false, file: `photos/${id}.jpg`, bytes: blob.size, crc, w: c.width, h: c.height, thumb, zoom: +(ZM.z / ZM.base).toFixed(1),
-      bigo: g ? BIGO.tag(g.lat, g.lng) : null, bigoSrc: g ? '자동' : '', posM: g ? g.m : '', warm: GW.ready ? 0 : 1 };
+      bigo: g ? BIGO.tag(g.lat, g.lng) : null, bigoSrc: g ? '자동' : '', posM: g ? g.m : '', warm: GW.ready ? 0 : 1,
+      shake: st.w == null ? null : +st.w.toFixed(1), shakeWait: st.ms };   // 저장 순간 회전 속도(°/초, 자이로 없으면 null)·셔터 뒤 기다린 시간(ms)
     const s2 = { ...s, n: seq };
     if (!(await safeMany([['shotimg', { id, blob }], ['shot', sh], ['sess', s2]]))) return;
     const prev = target();

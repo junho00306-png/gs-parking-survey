@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1e3a8a">
-<title>주차실태 현장조사 v0.2.11 배포본 2026-11-30</title>
+<title>주차실태 현장조사 v0.2.12 배포본 2026-11-30</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
@@ -199,7 +199,7 @@ table.sum th{background:var(--g1);font-weight:700}
 <body>
 <div id="app">
   <div id="hdr">
-    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.11</span></div>
+    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.12</span></div>
     <span class="chip" id="gpsChip">GPS 대기</span>
   </div>
   <div id="bar">
@@ -293,10 +293,11 @@ table.sum th{background:var(--g1);font-weight:700}
 /* =========================================================
    주차장 수급 및 안전관리 실태조사 — 주차실태(수요) 사진조사 앱
    - 자료는 이 기기 브라우저(IndexedDB)에만 저장. 외부 전송 없음.
+   - v0.2.12: [폰에서 정리]는 그 날짜의 마지막 촬영 뒤 1일(24시간)이 지나야 가능. 내보내지 않은(잘못 조사한) 날짜도 1일 뒤에는 지울 수 있음.
    - v0.2.11: 흔들림 적은 순간 촬영 — 셔터 뒤 최대 0.3초 동안 자이로로 폰 흔들림을 보고 가장 안정된 화면을 저장.
    - v0.2.8: 사진조사 전용. 주차시설·안전 조사는 별도 앱(광산구 주차시설조사), 직접입력 수요조사 화면은 뺌(예전 기록은 보관·내보내기 가능).
    ========================================================= */
-const APP = { name: 'pk-field', ver: '0.2.11', schema: 2 };
+const APP = { name: 'pk-field', ver: '0.2.12', schema: 2 };
 const SRC_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;   // 배포용 파일을 만들 때 쓰는 앱 원본
 /* 배포본 키 가림: 파일을 메모장으로 열었을 때 키가 그대로 보이지 않게 하는 정도(보안 장치 아님 — 지도 요청 주소에는 키가 실림) */
 function obf(t) { const s = Math.random().toString(36).slice(2, 10); const d = Array.from(t, (c, i) => c.charCodeAt(0) ^ s.charCodeAt(i % s.length)); return btoa(JSON.stringify({ s, d })); }
@@ -1201,6 +1202,15 @@ function dayStat(date) {
   const sh = S.shots.filter(x => ids.has(x.sessId) && !x.del);
   return { ss, sh, n: sh.length, pend: sh.filter(x => x.label === '').length, bytes: sh.reduce((a, x) => a + (x.bytes || 0), 0), open: ss.filter(s => !s.endAt).length, exported: ss.length && ss.every(s => s.exportedAt) };
 }
+/* 정리(삭제) 대기: 그 날짜의 마지막 촬영·구간 종료 뒤 PURGE_WAIT_H 시간이 지나야 폰에서 지울 수 있음 (v0.2.12) */
+const PURGE_WAIT_H = 24;
+function purgeAt(date) {
+  const ss = S.sess.filter(s => s.date === date), ids = new Set(ss.map(s => s.id));
+  let last = 0; for (const s of ss) last = Math.max(last, s.endAt || 0, s.startAt || 0);
+  for (const x of S.shots) if (ids.has(x.sessId)) last = Math.max(last, x.t || 0);
+  return last + PURGE_WAIT_H * 3600e3;
+}
+const fmtAt = ms => { const d = new Date(ms); return `${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 async function exportDay(date) {
   const st = dayStat(date); if (!st.ss.length) { toast('자료가 없습니다'); return; }
   if (st.open && !(await ask('끝나지 않은 구간', `끝나지 않은 구간이 ${st.open}개 있습니다.\n지금까지 찍은 것만 담아 내보낼까요?`, '내보내기'))) return;
@@ -1242,8 +1252,12 @@ async function exportDay(date) {
 }
 async function purgeDay(date) {
   const st = dayStat(date);
-  if (!st.exported) { toast('내보내지 않은 날짜는 정리할 수 없습니다'); return; }
-  if (!(await ask('폰에서 자료 정리', `${date} 자료(구간 ${st.ss.length} · 사진 ${st.n}장)를 이 폰에서 지웁니다.\nPC에 옮긴 ZIP이 열리는지 확인했나요?`, '다음', true))) return;
+  const at = purgeAt(date);
+  if (Date.now() < at) { await ask('아직 정리할 수 없습니다', `실수로 지우는 일을 막기 위해 마지막 촬영 뒤 ${PURGE_WAIT_H}시간(1일)이 지나야 정리할 수 있습니다.\n\n${date} 자료는 ${fmtAt(at)}부터 정리할 수 있습니다.`, '확인'); return; }
+  if (st.open) { toast('끝나지 않은 구간이 있는 날짜는 정리할 수 없습니다'); return; }
+  if (!(await ask('폰에서 자료 정리', st.exported
+    ? `${date} 자료(구간 ${st.ss.length} · 사진 ${st.n}장)를 이 폰에서 지웁니다.\nPC에 옮긴 ZIP이 열리는지 확인했나요?`
+    : `⚠ ${date} 자료는 아직 내보내지 않았습니다.\n구간 ${st.ss.length} · 사진 ${st.n}장을 이 폰에서 지우면 어디에도 남지 않습니다.\n\n잘못 조사한 자료라서 버리는 것이 맞나요?`, '다음', true))) return;
   if (!(await ask('정말 지울까요?', '되돌릴 수 없습니다.', '지우기', true))) return;
   for (const s of st.ss) {
     for (const x of S.shots.filter(y => y.sessId === s.id)) { await dbDel('shotimg', x.id).catch(() => {}); await dbDel('shot', x.id).catch(() => {}); }
@@ -1271,8 +1285,8 @@ function photoSetHtml() {
   const ds = photoDates();
   return `<div class="card"><h4>📦 사진조사 자료 묶음 (ZIP)</h4>
     <div class="note">하루 조사가 끝나면 날짜별 ZIP을 내보내 케이블로 PC에 옮기세요. ZIP이 원본 자료입니다(사진·궤적·지정 기록 포함).<br>사진은 폰 갤러리가 아니라 <b>이 앱 저장소</b>에 있습니다. 크롬 '사이트 데이터 삭제'를 하면 내보내지 않은 사진이 사라집니다.</div>
-    <div class="note ${STO.free != null && STO.free < STO_MIN ? 'warn' : ''}">💾 남은 저장공간 약 ${STO.free == null ? '확인 중' : fmtGB(STO.free)} (사진 1장 ≈ 0.4MB) · 내보내지 않은 사진 ${unexported()}장 · 내보낸 날짜는 [폰에서 정리]로 비우세요</div>
-    ${ds.length ? ds.map(d => { const st = dayStat(d); return `<div class="it"><div class="m"><div class="a">${d}</div><div class="b">구간 ${st.ss.length} · 사진 ${st.n}장 · 약 ${(st.bytes / 1048576).toFixed(0)}MB${st.pend ? ` · 미지정 ${st.pend}` : ''}${st.open ? ' · <b style="color:#b45309">진행중 구간 있음</b>' : ''}<br>${st.exported ? '✓ 내보냄 ' + esc(st.ss[0].exportedAt) : '<b style="color:#b91c1c">아직 안 내보냄</b>'}</div></div><div style="display:flex;flex-direction:column;gap:4px"><button class="btn sm p" data-exd="${d}">내보내기</button>${st.exported ? `<button class="btn sm d" data-pgd="${d}">폰에서 정리</button>` : ''}</div></div>`; }).join('') : '<div class="empty">아직 자료가 없습니다</div>'}
+    <div class="note ${STO.free != null && STO.free < STO_MIN ? 'warn' : ''}">💾 남은 저장공간 약 ${STO.free == null ? '확인 중' : fmtGB(STO.free)} (사진 1장 ≈ 0.4MB) · 내보내지 않은 사진 ${unexported()}장 · 내보낸 날짜는 [폰에서 정리]로 비우세요 (마지막 촬영 뒤 1일이 지나야 가능)<br>※ 폰 ‘다운로드’ 폴더에 저장된 ZIP 파일은 앱이 지울 수 없습니다. PC로 옮긴 뒤 폰의 [내 파일] 앱에서 직접 지우세요.</div>
+    ${ds.length ? ds.map(d => { const st = dayStat(d); return `<div class="it"><div class="m"><div class="a">${d}</div><div class="b">구간 ${st.ss.length} · 사진 ${st.n}장 · 약 ${(st.bytes / 1048576).toFixed(0)}MB${st.pend ? ` · 미지정 ${st.pend}` : ''}${st.open ? ' · <b style="color:#b45309">진행중 구간 있음</b>' : ''}<br>${st.exported ? '✓ 내보냄 ' + esc(st.ss[0].exportedAt) : '<b style="color:#b91c1c">아직 안 내보냄</b>'}</div></div><div style="display:flex;flex-direction:column;gap:4px"><button class="btn sm p" data-exd="${d}">내보내기</button>${Date.now() >= purgeAt(d) ? `<button class="btn sm d" data-pgd="${d}">${st.exported ? '폰에서 정리' : '내보내지 않고 지우기'}</button>` : `<button class="btn sm" data-pgd="${d}" style="opacity:.6;font-size:11px;line-height:1.25">정리 가능<br>${fmtAt(purgeAt(d))}부터</button>`}</div></div>`; }).join('') : '<div class="empty">아직 자료가 없습니다</div>'}
   </div>`;
 }
 function bindPhotoSet() {

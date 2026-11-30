@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1e3a8a">
-<title>주차실태 현장조사 v0.2.13 배포본 2026-11-30</title>
+<title>주차실태 현장조사 v0.2.14 배포본 2026-11-30</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
@@ -199,7 +199,7 @@ table.sum th{background:var(--g1);font-weight:700}
 <body>
 <div id="app">
   <div id="hdr">
-    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.13</span></div>
+    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.14</span></div>
     <span class="chip" id="gpsChip">GPS 대기</span>
   </div>
   <div id="bar">
@@ -293,11 +293,12 @@ table.sum th{background:var(--g1);font-weight:700}
 /* =========================================================
    주차장 수급 및 안전관리 실태조사 — 주차실태(수요) 사진조사 앱
    - 자료는 이 기기 브라우저(IndexedDB)에만 저장. 외부 전송 없음.
+   - v0.2.14: 새 버전 알림 — 더 새 버전이 올라와 있으면 위쪽에 알림이 뜨고 [업데이트]로 바로 받음.
    - v0.2.13: [폰에서 정리] 대기 기간을 없앰 — 확인만 거치면 바로 지울 수 있음. 내보내지 않은(잘못 조사한) 날짜도 [내보내지 않고 지우기]로 지울 수 있음.
    - v0.2.11: 흔들림 적은 순간 촬영 — 셔터 뒤 최대 0.3초 동안 자이로로 폰 흔들림을 보고 가장 안정된 화면을 저장.
    - v0.2.8: 사진조사 전용. 주차시설·안전 조사는 별도 앱(광산구 주차시설조사), 직접입력 수요조사 화면은 뺌(예전 기록은 보관·내보내기 가능).
    ========================================================= */
-const APP = { name: 'pk-field', ver: '0.2.13', schema: 2 };
+const APP = { name: 'pk-field', ver: '0.2.14', schema: 2 };
 const SRC_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;   // 배포용 파일을 만들 때 쓰는 앱 원본
 /* 배포본 키 가림: 파일을 메모장으로 열었을 때 키가 그대로 보이지 않게 하는 정도(보안 장치 아님 — 지도 요청 주소에는 키가 실림) */
 function obf(t) { const s = Math.random().toString(36).slice(2, 10); const d = Array.from(t, (c, i) => c.charCodeAt(0) ^ s.charCodeAt(i % s.length)); return btoa(JSON.stringify({ s, d })); }
@@ -1555,5 +1556,36 @@ async function loadAll() {
   startGPS();
   applyRole();
   if (!S.cfg.name || !S.cfg.sid) openReg();
+})();
+</script><script>
+/* 새 버전 알림: 저장소의 version.json(업로드 때 자동 생성)과 이 파일 제목의 버전을 비교.
+   더 새 버전이 올라와 있으면 위쪽에 알림을 띄우고, [업데이트]를 누르면 새 파일을 받아 다시 엶. 입력한 자료는 기기에 그대로 남음 */
+(() => {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const my = (document.title.match(/v(\d+(?:\.\d+)*)/) || [])[1]; if (!my) return;
+  const cmp = (a, b) => { a = a.split('.').map(Number); b = b.split('.').map(Number); for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] || 0) - (b[i] || 0); if (d) return d; } return 0; };
+  let shown = false, last = 0;
+  async function chk() {
+    if (shown || document.hidden || Date.now() - last < 5 * 60e3 || navigator.onLine === false) return; last = Date.now();
+    try {
+      const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
+      const v = String(((await r.json()) || {}).v || ''); if (!/^\d+(\.\d+)*$/.test(v) || cmp(v, my) <= 0) return;
+      shown = true;
+      const d = document.createElement('div'); d.id = 'appUpd';
+      d.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:2147483000;background:#12283f;color:#fff;border-radius:12px;padding:9px 10px 9px 13px;display:flex;align-items:center;gap:8px;font:600 13px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)';
+      const bs = 'border:0;border-radius:9px;font:800 13px system-ui,sans-serif;min-height:38px;padding:0 13px;flex-shrink:0;';
+      d.innerHTML = '<span style="flex:1;min-width:0">새 버전 v' + v + '이 나왔습니다 (지금 v' + my + ')<br><small style="font-weight:400;opacity:.8">입력한 자료는 그대로 남습니다</small></span><button type="button" data-u style="' + bs + 'background:#facc15;color:#111">업데이트</button><button type="button" data-x aria-label="닫기" style="' + bs + 'background:rgba(255,255,255,.14);color:#fff;padding:0 11px">✕</button>';
+      d.querySelector('[data-x]').onclick = () => d.remove();
+      d.querySelector('[data-u]').onclick = async ev => {
+        ev.target.disabled = true; ev.target.textContent = '받는 중…';
+        try { await (await fetch(location.href.split('#')[0], { cache: 'reload' })).blob(); } catch (e) {}
+        location.reload();
+      };
+      document.body.appendChild(d);
+    } catch (e) {}
+  }
+  setTimeout(chk, 4000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) chk(); });
+  setInterval(chk, 15 * 60e3);
 })();
 </script></body></html>

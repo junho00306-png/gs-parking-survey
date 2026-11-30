@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1e3a8a">
-<title>주차실태 현장조사 v0.2.8 배포본 2026-11-30</title>
+<title>주차실태 현장조사 v0.2.10 배포본 2026-11-30</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
@@ -163,7 +163,12 @@ table.sum th{background:var(--g1);font-weight:700}
 #camFlash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 #camFlash.go{animation:fl .25s ease-out}
 @keyframes fl{0%{opacity:.75}100%{opacity:0}}
-#camTgt{font-size:12.5px;padding:4px 10px 0;background:#0b1220;flex-shrink:0;opacity:.95}
+#camTgt{font-size:12.5px;padding:4px 10px 0;background:#0b1220;flex-shrink:0;opacity:.95;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#camTgt .bgt{margin-left:auto;display:flex;gap:5px}
+#camTgt .bgt button{border:1.5px solid #475569;background:#1e293b;color:#cbd5e1;border-radius:14px;font-size:12px;font-weight:700;padding:3px 9px}
+#camTgt .bgt button.on.sz{background:#ca8a04;border-color:#facc15;color:#fff}
+#camTgt .bgt button.on.yy{background:#b91c1c;border-color:#f87171;color:#fff}
+.strip .th .bgm{position:absolute;right:1px;top:0;font-size:11px;text-shadow:0 0 3px #000}
 #camLbl2{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px 10px;background:#0b1220;flex-shrink:0}
 #camLbl2 .lb{border:2px solid transparent;border-radius:12px;font-size:15px;font-weight:800;padding:8px 2px;min-height:50px;color:#fff;background:#b91c1c;line-height:1.15;word-break:keep-all}
 #camLbl2 .lb.ok{background:#047857}
@@ -194,7 +199,7 @@ table.sum th{background:var(--g1);font-weight:700}
 <body>
 <div id="app">
   <div id="hdr">
-    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.8</span></div>
+    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.10</span></div>
     <span class="chip" id="gpsChip">GPS 대기</span>
   </div>
   <div id="bar">
@@ -290,7 +295,7 @@ table.sum th{background:var(--g1);font-weight:700}
    - 자료는 이 기기 브라우저(IndexedDB)에만 저장. 외부 전송 없음.
    - v0.2.8: 사진조사 전용. 주차시설·안전 조사는 별도 앱(광산구 주차시설조사), 직접입력 수요조사 화면은 뺌(예전 기록은 보관·내보내기 가능).
    ========================================================= */
-const APP = { name: 'pk-field', ver: '0.2.8', schema: 2 };
+const APP = { name: 'pk-field', ver: '0.2.10', schema: 2 };
 const SRC_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;   // 배포용 파일을 만들 때 쓰는 앱 원본
 /* 배포본 키 가림: 파일을 메모장으로 열었을 때 키가 그대로 보이지 않게 하는 정도(보안 장치 아님 — 지도 요청 주소에는 키가 실림) */
 function obf(t) { const s = Math.random().toString(36).slice(2, 10); const d = Array.from(t, (c, i) => c.charCodeAt(0) ^ s.charCodeAt(i % s.length)); return btoa(JSON.stringify({ s, d })); }
@@ -423,10 +428,41 @@ map.on('zoomend', () => $('map').classList.toggle('zoomlow', map.getZoom() < 15)
    출처: 단속시설 시설현황 앱(단속지도). CCTV·단속범위는 넣지 않음.
    판정 원칙: 유예 구간은 주차구획이 없는 황색선 구간 → 현장 판정은 '불법'. 유예 여부는 후처리에서 꼬리표로만 붙임. */
 const ENF = (() => { try { return JSON.parse($('enfBase').textContent); } catch (e) { return { yellow: [], red: [], oddeven: [] }; } })();
+/* ===== 비고: 스쿨존 · 정책 유예구간 자동 표시 (v0.2.9 · 후처리 v0.6.2 · 판독 앱 공통 규칙) =====
+   - 위반 '유형'과 따로 두는 장소 표시. 유형(소화전·횡단보도…)은 하나만 고르고, 스쿨존·유예구간 여부는 비고에 붙임
+   - 자료: 단속지도 참고선(enfBase) — 어린이보호구역(yellow), 한시적 주차허용(red), 홀짝제(oddeven)
+   - 판정: 사진 위치에서 선까지 거리 ≤ 스쿨존 20m · 유예구간 15m (GPS 오차·보도 위 촬영 감안). 참고선이라 법정 경계 아님 → 수동으로 고칠 수 있음 */
+const BIGO_M = { sz: 20, yy: 15 };
+const BIGO = (() => {
+  const prep = arr => (arr || []).map(o => { let a = 90, b = -90, c = 180, d = -180; o.c.forEach(([la, ln]) => { a = Math.min(a, la); b = Math.max(b, la); c = Math.min(c, ln); d = Math.max(d, ln); }); return { o, bb: [a, b, c, d] }; });
+  let Y = null, RD = null, OE = null;
+  const init = E => { Y = prep(E.yellow); RD = prep(E.red); OE = prep(E.oddeven); };
+  const segD = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy; let t = l ? ((px - ax) * dx + (py - ay) * dy) / l : 0; t = Math.max(0, Math.min(1, t)); const x = ax + t * dx - px, y = ay + t * dy - py; return Math.sqrt(x * x + y * y); };
+  const near = (list, lat, lng, m) => {
+    const kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110574, dLa = m / ky, dLn = m / kx; let best = null, bd = 1e9;
+    for (const { o, bb } of list) {
+      if (lat < bb[0] - dLa || lat > bb[1] + dLa || lng < bb[2] - dLn || lng > bb[3] + dLn) continue;
+      for (let i = 1; i < o.c.length; i++) { const [a1, b1] = o.c[i - 1], [a2, b2] = o.c[i]; const d = segD(0, 0, (b1 - lng) * kx, (a1 - lat) * ky, (b2 - lng) * kx, (a2 - lat) * ky); if (d < bd) { bd = d; best = o; } }
+    }
+    return bd <= m ? { o: best, d: Math.round(bd) } : null;
+  };
+  /* 자동 판정 → { sz: bool, szN, yy: '' | '한시적 주차허용' | '홀짝제', yyN, yyT } */
+  const tag = (lat, lng) => {
+    const r = { sz: false, szN: '', yy: '', yyN: '', yyT: '' };
+    if (!Y || lat == null || lng == null || !isFinite(lat) || !isFinite(lng)) return r;
+    const s = near(Y, lat, lng, BIGO_M.sz); if (s) { r.sz = true; r.szN = s.o.n || ''; }
+    const a = near(RD, lat, lng, BIGO_M.yy), b = near(OE, lat, lng, BIGO_M.yy), w = a && b ? (a.d <= b.d ? a : b) : a || b;
+    if (w) { const odd = w === b; r.yy = odd ? '홀짝제' : '한시적 주차허용'; r.yyN = w.o.n || ''; r.yyT = odd ? [w.o.t, w.o.odd ? '홀수일 ' + w.o.odd : '', w.o.even ? '짝수일 ' + w.o.even : ''].filter(Boolean).join(' · ') : (w.o.d && w.o.d !== '-' ? w.o.d : ''); }
+    return r;
+  };
+  const text = r => [r.sz ? '스쿨존' + (r.szN ? '(' + r.szN + ')' : '') : '', r.yy ? r.yy + (r.yyN ? '(' + r.yyN + ')' : '') : ''].filter(Boolean).join(' / ');
+  return { init, tag, text };
+})();
+BIGO.init(ENF);
 map.createPane('pEnf').style.zIndex = 380;
 const enfRen = L.canvas({ pane: 'pEnf', tolerance: 10 });
 const enfY = L.layerGroup(), enfR = L.layerGroup();
-const ENF_NOTE = '정책상 단속을 유예할 뿐, 주차구획이 없으면 판정은 <b>불법</b>입니다.<br>사유: <b>6 황색선</b> (스쿨존 안이면 <b>7 어린이보호구역</b>)';
+const ENF_NOTE = '정책상 단속을 유예할 뿐, 주차구획이 없으면 판정은 <b>불법</b>입니다.<br>유형은 우선순위대로 하나 고르고(없으면 <b>황색선</b>), 유예구간 여부는 <b>비고에 자동 표시</b>됩니다.';
 function enfPop(e, html) {
   if (pin.active) { pinMove(e.latlng, 'map'); vibe(15); return; }   // 위치 지정 중에는 선을 눌러도 위치 지정으로
   L.popup({ maxWidth: 260, autoPanPadding: [20, 60] }).setLatLng(e.latlng).setContent('<div class="enfP">' + html + '</div>').openOn(map);
@@ -443,7 +479,7 @@ function oddEvenToday(o) {
 function drawEnf() {
   enfY.clearLayers(); enfR.clearLayers();
   ENF.yellow.forEach(y => enfY.addLayer(enfLine(y.c, { color: '#eab308', weight: 7, opacity: .85 },
-    () => `<div class="k">🏫 어린이보호구역</div>${esc(y.n)}<div class="n">노상 주차는 <b>불법</b> · 사유 <b>7 어린이보호구역</b></div>`)));
+    () => `<div class="k">🏫 어린이보호구역</div>${esc(y.n)}<div class="n">노상 주차는 <b>불법</b> · 유형은 우선순위대로 하나 고르고(소화전·횡단보도·보도·교차로·버스정류소, 없으면 황색선) · <b>스쿨존은 비고에 자동 표시</b></div>`)));
   ENF.red.forEach(r => enfR.addLayer(enfLine(r.c, { color: '#dc2626', weight: 5, opacity: .9, dashArray: '10,6' },
     () => `<div class="k">⏱ 한시적 주차허용 (정책 유예)</div>${esc(r.n)}<br>허용: ${r.d && r.d !== '-' ? esc(r.d) : '시간 미기재'}<div class="n">${ENF_NOTE}</div>`)));
   ENF.oddeven.forEach(o => enfR.addLayer(enfLine(o.c, { color: '#9333ea', weight: 5, opacity: .9, dashArray: '10,6' },
@@ -463,11 +499,56 @@ function applyEnf() {
 
 /* ===== GPS ===== */
 let gps = null, gpsMk = null, gpsCir = null, follow = true;
+/* v0.2.10 GPS 다듬기
+   ① 튄 값 거르기: 정확도 30m 넘는 값, 바로 전 좋은 값에서 걸어서 못 갈 만큼(초당 4m + 정확도) 튄 값은 사진 위치에 안 씀
+   ② 평균내기: 셔터 앞뒤 3초의 좋은 값을 정확도 좋은 쪽에 무게를 둬 평균 (찍고 3초 뒤 위치를 고쳐 저장)
+   ③ 예열: GPS를 켜거나 다시 잡은 뒤 처음 1분은 오차가 큼 → '예열 중' 표시, 그 사이 찍은 사진은 예열중 Y */
+const GF = { maxAcc: 30, spd: 4, win: 3000, warmMs: 60000, quickMs: 20000, quickAcc: 15, gapMs: 20000 };
+const GB = [];   // 최근 90초 수신값 {lat,lng,acc,t,ok}
+const GW = { t0: Date.now(), ready: false };
+const gDist = (a, b) => { const k = 111320, dy = (a.lat - b.lat) * k, dx = (a.lng - b.lng) * k * Math.cos(a.lat * Math.PI / 180); return Math.hypot(dx, dy); };
+function gWarmReset(why) { GW.t0 = Date.now(); GW.ready = false; if (why && CAM.sess) toast('GPS 다시 잡는 중 — 1분쯤 뒤 위치가 정확해집니다', 3000); }
+function gWarmLeft() { return GW.ready ? 0 : Math.max(0, Math.ceil((GF.warmMs - (Date.now() - GW.t0)) / 1000)); }
+function gWarmCheck() {
+  if (GW.ready) return;
+  const el = Date.now() - GW.t0, ok = GB.filter(x => x.ok && x.t >= GW.t0).slice(-5);
+  if (el >= GF.warmMs || (el >= GF.quickMs && ok.length >= 5 && ok.every(x => x.acc <= GF.quickAcc))) { GW.ready = true; vibe(40); toast('GPS 준비됨 — 이제 찍은 사진 위치가 정확합니다', 2500); }
+}
+function gPush(f) {
+  const last = GB[GB.length - 1];
+  if (last && f.t - last.t > GF.gapMs) gWarmReset(true);   // 화면 꺼짐·신호 끊김 뒤 다시 잡힘
+  const lo = [...GB].reverse().find(x => x.ok);
+  f.ok = f.acc <= GF.maxAcc && (!lo || f.t - lo.t > GF.gapMs || gDist(f, lo) <= GF.spd * (f.t - lo.t) / 1000 + f.acc);
+  GB.push(f); while (GB.length && f.t - GB[0].t > 90000) GB.shift();
+  gWarmCheck();
+}
+/* 사진 위치: 셔터 앞뒤 3초 좋은 값 가중평균 → 없으면 15초 안 마지막 좋은 값 → 없으면 15초 안 마지막 값 */
+function gBest(t) {
+  const w = GB.filter(x => x.ok && Math.abs(x.t - t) <= GF.win);
+  if (w.length) {
+    let sw = 0, la = 0, ln = 0, ac = 0; w.forEach(x => { const k = 1 / (x.acc * x.acc); sw += k; la += x.lat * k; ln += x.lng * k; ac += x.acc * k; });
+    const near = w.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a);
+    return { lat: la / sw, lng: ln / sw, acc: Math.round(ac / sw), t: near.t, m: w.length > 1 ? `평균${w.length}` : '단일' };
+  }
+  const lo = [...GB].reverse().find(x => x.ok && x.t <= t && t - x.t < 15000);
+  if (lo) return { ...lo, m: '직전 좋은값' };
+  const r = [...GB].reverse().find(x => x.t <= t && t - x.t < 15000);
+  return r ? { ...r, m: '원값(오차 큼)' } : null;
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { const last = GB[GB.length - 1]; if (!last || Date.now() - last.t > GF.gapMs) gWarmReset(!!CAM.sess); } });
+setInterval(() => { gWarmCheck(); if (!GW.ready && gps) setChipG(); }, 5000);
+function setChipG() {
+  if (!gps) return;
+  if (!GW.ready) setChip(`GPS 예열 ${gWarmLeft()}초 ±${gps.acc}m`, 'warn');
+  else setChip(`GPS ±${gps.acc}m`, gps.acc <= 10 ? 'ok' : gps.acc <= 30 ? 'warn' : 'bad');
+}
 function startGPS() {
   if (!navigator.geolocation) { setChip('GPS 없음', 'bad'); return; }
+  gWarmReset(false);
   navigator.geolocation.watchPosition(p => {
-    gps = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy), t: Date.now() };
-    setChip(`GPS ±${gps.acc}m`, gps.acc <= 10 ? 'ok' : gps.acc <= 30 ? 'warn' : 'bad');
+    gps = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.max(1, Math.round(p.coords.accuracy)), t: Date.now() };
+    gPush({ ...gps });
+    setChipG();
     const ll = [gps.lat, gps.lng];
     if (!gpsMk) {
       gpsCir = L.circle(ll, { radius: gps.acc, color: '#2563eb', weight: 1, fillOpacity: .1, interactive: false }).addTo(map);
@@ -476,7 +557,7 @@ function startGPS() {
     } else { gpsMk.setLatLng(ll); gpsCir.setLatLng(ll).setRadius(gps.acc); if (follow && !sheetOpen()) map.panTo(ll, { animate: true }); }
     updCurBlk();
     logTrk(p); updCamHdr();
-  }, e => setChip(e.code === 1 ? 'GPS 권한 거부' : 'GPS 오류', 'bad'), { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+  }, e => setChip(e.code === 1 ? 'GPS 권한 거부' : 'GPS 오류', 'bad'), { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
 }
 function setChip(t, c) { const e = $('gpsChip'); e.textContent = t; e.className = 'chip ' + (c || ''); }
 function updCurBlk() {
@@ -741,9 +822,12 @@ $('vDel').onclick = async () => {
 /* ===== 사진조사 (v0.2) =====
    현장: 촬영·적법/불법 묶음 지정만. 위치·번호판·차종·블록 확정은 사무실 후처리.
    운영 규칙: 도로 한쪽 면만, 찍을 차를 진행방향 오른쪽에 두고 걷는다. */
+/* 버튼 순서 = 대표 위반유형 우선순위 (겹치면 앞의 것 하나): 소화전 → 횡단보도 → 보도 → 교차로 모퉁이 → 버스정류소 → 황색선 → 기타
+   v0.2.9: 스쿨존(코드 7)은 유형이 아니라 비고로 옮김 — 버튼 없음. 예전 자료의 코드 7은 이름만 풀이 */
 const LBL = [
-  { c: '0', n: '적법', k: 'ok' }, { c: '1', n: '보도' }, { c: '2', n: '횡단보도' }, { c: '3', n: '교차로 모퉁이' },
-  { c: '4', n: '버스정류소' }, { c: '5', n: '소화전' }, { c: '7', n: '어린이보호구역', s: '스쿨존' }, { c: '6', n: '황색선' }, { c: '9', n: '기타', k: 'etc' }
+  { c: '0', n: '적법', k: 'ok' }, { c: '5', n: '소화전' }, { c: '2', n: '횡단보도' }, { c: '1', n: '보도' },
+  { c: '3', n: '교차로 모퉁이' }, { c: '4', n: '버스정류소' }, { c: '6', n: '황색선' }, { c: '9', n: '기타', k: 'etc' },
+  { c: '7', n: '어린이보호구역', s: '스쿨존', hide: true }
 ];
 const lblShort = c => { const l = LBL.find(x => x.c === c); return l ? l.s || l.n : ''; };
 const lblName = c => (c === '' || c == null) ? '미지정' : ((LBL.find(x => x.c === c) || {}).n || c);
@@ -821,6 +905,7 @@ async function camStart() {
     if (old.length && !(await ask('내보내지 않은 사진', `지난 조사일 사진을 아직 내보내지 않았습니다.\n${old.map(([d, t]) => `${d} · ${t.n}장`).join('\n')}\n\n폰을 잃어버리거나 브라우저 자료가 지워지면 사라집니다. [취소]를 누르면 내보내기 화면으로 갑니다.`, '그냥 시작'))) { renderSet(); openSheet('shSet'); return; } }
   await stoRefresh();
   if (STO.free != null && STO.free < STO_MIN && !(await ask('저장공간 부족', `이 폰에 남은 저장공간이 약 ${fmtGB(STO.free)}입니다.\n사진 1장 약 0.4MB — 약 ${Math.floor(STO.free / 4e5)}장 더 찍을 수 있습니다.\n먼저 내보내고 [폰에서 정리]하는 것이 안전합니다.`, '그래도 시작'))) { renderSet(); openSheet('shSet'); return; }
+  if (!GW.ready && !(await ask('GPS 예열 중', `GPS를 잡은 지 얼마 안 돼 위치 오차가 큽니다 (남은 약 ${gWarmLeft()}초).\n그 자리에서 잠깐 기다렸다 시작하면 첫 사진들 위치가 정확해집니다. 준비되면 진동과 함께 알려 드립니다.\n\n[취소] = 기다리기`, '그냥 시작'))) { toast('GPS 예열 중 — 준비되면 알려 드립니다', 3000); return; }
   const r = S.rounds.find(x => x.id === S.activeRound), date = todayLocal(), dc = date.replace(/-/g, '');
   let no = S.sess.filter(s => s.date === date).reduce((m, s) => Math.max(m, s.no || 0), 0) + 1;
   while (S.sess.some(s => s.id === `${S.cfg.sid}-${dc}-${pad(no)}`)) no++;
@@ -930,7 +1015,7 @@ async function shoot() {
   const v = $('camV'); if (!v.videoWidth) { toast('카메라 준비 중입니다'); return; }
   CAM.busy = true;
   try {
-    const t = Date.now(), g = gps && t - gps.t < 15000 ? gps : null;
+    const t = Date.now(), g = gBest(t);
     const dz = ZM.hw ? 1 : Math.max(1, ZM.z), sw = v.videoWidth / dz, sh0 = v.videoHeight / dz, sx = (v.videoWidth - sw) / 2, sy = (v.videoHeight - sh0) / 2;   // 화면 확대(디지털 줌)일 때는 보이는 가운데 부분만 저장
     const k = Math.min(1, 1920 / Math.max(sw, sh0)), c = document.createElement('canvas');
     c.width = Math.round(sw * k); c.height = Math.round(sh0 * k);
@@ -943,15 +1028,26 @@ async function shoot() {
     const crc = crc32(new Uint8Array(await blob.arrayBuffer()));
     const s = CAM.sess, seq = (s.n || 0) + 1, id = `${s.id}-${pad(seq, 5)}`;
     const sh = { id, sessId: s.id, seq, t, tl: nowLocal(new Date(t)), lat: g ? +g.lat.toFixed(7) : null, lng: g ? +g.lng.toFixed(7) : null, acc: g ? g.acc : null, gAge: g ? t - g.t : null,
-      label: '', grp: null, ex: false, del: false, file: `photos/${id}.jpg`, bytes: blob.size, crc, w: c.width, h: c.height, thumb, zoom: +(ZM.z / ZM.base).toFixed(1) };
+      label: '', grp: null, ex: false, del: false, file: `photos/${id}.jpg`, bytes: blob.size, crc, w: c.width, h: c.height, thumb, zoom: +(ZM.z / ZM.base).toFixed(1),
+      bigo: g ? BIGO.tag(g.lat, g.lng) : null, bigoSrc: g ? '자동' : '', posM: g ? g.m : '', warm: GW.ready ? 0 : 1 };
     const s2 = { ...s, n: seq };
     if (!(await safeMany([['shotimg', { id, blob }], ['shot', sh], ['sess', s2]]))) return;
     const prev = target();
     Object.assign(s, s2); S.shots.push(sh); CAM.sel = null;
     if (prev && prev.label === '' && prev.id !== sh.id) toast(`앞 사진 #${prev.seq} 미지정 — 썸네일을 눌러 나중에 지정할 수 있습니다`, 2500);
     renderCam();
+    setTimeout(() => refinePos(sh), GF.win + 300);
   } catch (e) { console.error(e); toast('촬영 실패: ' + (e && e.message || e)); }
   finally { CAM.busy = false; }
+}
+async function refinePos(sh) {   // 셔터 뒤 3초 값까지 넣어 다시 평균
+  try {
+    const g = gBest(sh.t); if (!g || sh.del) return;
+    sh.lat = +g.lat.toFixed(7); sh.lng = +g.lng.toFixed(7); sh.acc = g.acc; sh.gAge = sh.t - g.t; sh.posM = g.m;
+    if (sh.bigoSrc !== '수동') { sh.bigo = BIGO.tag(g.lat, g.lng); sh.bigoSrc = '자동'; }
+    await safeMany([['shot', sh]]);
+    if (CAM.sess && stack.includes('shCam')) renderCam();
+  } catch (e) { console.error(e); }
 }
 async function undoShot() {
   const s = CAM.sess; if (!s) return;
@@ -984,6 +1080,16 @@ async function labelPhoto(code) {
   renderCam();
 }
 function closeLbl() {}
+/* 비고 고치기: 지정 대상 사진의 스쿨존·유예구간 표시를 켜고 끔 (참고선이 실제와 다를 때) */
+async function bigoToggle(k) {
+  const x = target(); if (!x) { toast('먼저 사진을 찍거나 썸네일을 고르세요'); return; }
+  const b = { ...(x.bigo || { sz: false, szN: '', yy: '', yyN: '', yyT: '' }) };
+  if (k === 'sz') { b.sz = !b.sz; if (!b.sz) b.szN = ''; }
+  else { if (b.yy) { b.yy = ''; b.yyN = ''; b.yyT = ''; } else b.yy = '유예(현장 확인)'; }
+  const x2 = { ...x, bigo: b, bigoSrc: '수동' };
+  if (!(await safeMany([['shot', x2]]))) return;
+  Object.assign(x, x2); evt('bigo', { id: x.id, sz: b.sz, yy: b.yy }); vibe(15); renderCam();
+}
 
 /* 화면 */
 function renderCam() {
@@ -992,11 +1098,14 @@ function renderCam() {
   const old = pend.length && Date.now() - pend[0].t > PEND_WARN_MS, warn = pend.length >= 3 || old;
   $('camLast').textContent = warn ? `⚠ 미지정 ${pend.length}장 — 썸네일을 눌러 지정` : (CAM.lastMsg || '');
   $('camLast').style.color = warn ? '#fbbf24' : '';
-  $('camTgt').innerHTML = tg ? `<b>#${tg.seq}</b> ${tg.label === '' ? '유형을 고르세요' : '현재 ' + esc(lblName(tg.label)) + ' → 바꿀 유형'}` : '사진을 찍으면 여기서 유형을 고릅니다';
+  const bg = tg && tg.bigo || {};
+  $('camTgt').innerHTML = (tg ? `<b>#${tg.seq}</b> ${tg.label === '' ? '유형을 고르세요' : '현재 ' + esc(lblName(tg.label)) + ' → 바꿀 유형'}` : '사진을 찍으면 여기서 유형을 고릅니다')
+    + (tg ? `<span class="bgt"><button data-bg="sz" class="${bg.sz ? 'on sz' : ''}">🚸 스쿨존${bg.sz ? ' ✓' : ''}</button><button data-bg="yy" class="${bg.yy ? 'on yy' : ''}">⏱ 유예구간${bg.yy ? ' ✓' : ''}</button></span>` : '');
+  $('camTgt').querySelectorAll('[data-bg]').forEach(b => b.onclick = () => bigoToggle(b.dataset.bg));
   $('camLbl2').classList.toggle('off', !tg);
   document.querySelectorAll('#camLbl2 button').forEach(b => b.classList.toggle('cur', !!tg && tg.label === b.dataset.c));
   const st = $('camStrip'), recent = all.slice(-15);
-  st.innerHTML = recent.length ? recent.map(x => `<div class="th ${x.label === '' ? 'pend' : x.label === '0' ? 'ok' : 'no'} ${tg && tg.id === x.id ? 'tg' : ''}" data-id="${x.id}"><img src="${x.thumb}"><i>${x.seq}</i><u>${esc(x.label === '' ? '미지정' : lblShort(x.label))}</u></div>`).join('')
+  st.innerHTML = recent.length ? recent.map(x => `<div class="th ${x.label === '' ? 'pend' : x.label === '0' ? 'ok' : 'no'} ${tg && tg.id === x.id ? 'tg' : ''}" data-id="${x.id}"><img src="${x.thumb}"><i>${x.seq}</i><u>${esc(x.label === '' ? '미지정' : lblShort(x.label))}</u>${x.bigo && (x.bigo.sz || x.bigo.yy) ? `<b class="bgm">${x.bigo.sz ? '🚸' : ''}${x.bigo.yy ? '⏱' : ''}</b>` : ''}</div>`).join('')
     : `<div class="sthint">찍은 사진이 여기에 쌓입니다 · 눌러서 유형을 바꿀 수 있습니다</div>`;
   st.querySelectorAll('.th').forEach(el => el.onclick = () => { CAM.sel = CAM.sel === el.dataset.id ? null : el.dataset.id; renderCam(); });
   st.scrollLeft = st.scrollWidth;
@@ -1016,12 +1125,13 @@ function updCamHdr() {
   if (!CAM.sess || !stack.includes('shCam')) return;
   if (Date.now() - STO.at > 60000) stoRefresh().then(updCamHdr);
   const b = gps ? blkAt(gps.lat, gps.lng) : null;
-  const ga = gps ? (Date.now() - gps.t > 15000 ? '<span style="color:#f87171">GPS 끊김</span>' : `GPS ±${gps.acc}m`) : '<span style="color:#f87171">GPS 없음</span>';
+  const ga = gps ? (Date.now() - gps.t > 15000 ? '<span style="color:#f87171">GPS 끊김</span>' : !GW.ready ? `<span style="color:#fbbf24;font-weight:700">GPS 예열 ${gWarmLeft()}초 ±${gps.acc}m</span>` : `GPS ±${gps.acc}m`) : '<span style="color:#f87171">GPS 없음</span>';
   const st = STO.free == null ? '' : ` · <span style="${STO.free < STO_MIN ? 'color:#f87171;font-weight:700' : ''}">💾${fmtGB(STO.free)}</span>`;
   $('camInfo').innerHTML = `${b ? '블록 ' + esc(b.block_id) : '블록 밖'} · ${ga} · 궤적 ${CAM.trkN}${CAM.bat != null ? ` · 🔋${CAM.bat}%` : ''}${st} · 미전송 ${unexported()}장`;
 }
 (async () => { try { const bt = await navigator.getBattery(); const u = () => { CAM.bat = Math.round(bt.level * 100); updCamHdr(); }; u(); bt.addEventListener('levelchange', u); } catch (e) {} })();
 setInterval(() => { if (CAM.sess && stack.includes('shCam')) renderCamLite(); }, 20000);
+setInterval(() => { if (CAM.sess && stack.includes('shCam') && !GW.ready) updCamHdr(); }, 5000);
 function renderCamLite() { updCamHdr(); const p = pendingOf(CAM.sess); if (p.length && Date.now() - p[0].t > PEND_WARN_MS) renderCam(); }
 
 /* 궤적 (GPS 수신마다 호출) */
@@ -1066,13 +1176,14 @@ async function exportDay(date) {
   const lt = ms => nowLocal(new Date(ms));
   const sessCsv = toCSV([['session_id', '조사원번호', '조사원', '조사일', '회차', '시간대', '회차번호', '시작', '끝', '시작블록(참고)', '사진수', '삭제사진', '미지정', '궤적점수', '기기'],
     ...ss.map(s => { const a = shots.filter(x => x.sessId === s.id); return [s.id, s.sid, s.surveyor, s.date, `${s.roundDate} ${s.band} ${s.roundNo}회차`, s.band, s.roundNo, s.startLocal, s.endLocal || '(진행중)', s.startBlock, a.filter(x => !x.del).length, a.filter(x => x.del).length, a.filter(x => !x.del && x.label === '').length, trk.filter(p => p.sessId === s.id).length, s.dev]; })]);
-  const shotCsv = toCSV([['photo_id', 'session_id', '순번', '촬영시각', '촬영시각_ms', '위도', '경도', 'GPS정확도m', 'GPS경과ms', '지정코드', '지정', '지정묶음', '예외지정', '삭제', '파일명', '가로px', '세로px', '바이트'],
-    ...shots.map(x => [x.id, x.sessId, x.seq, x.tl, x.t, x.lat ?? '', x.lng ?? '', x.acc ?? '', x.gAge ?? '', x.label, lblName(x.label), x.grp ?? '', x.ex ? 1 : 0, x.del ? 1 : 0, x.del ? '' : x.file, x.w, x.h, x.bytes])]);
+  const shotCsv = toCSV([['photo_id', 'session_id', '순번', '촬영시각', '촬영시각_ms', '위도', '경도', 'GPS정확도m', 'GPS경과ms', '위치보정', '예열중', '지정코드', '지정', '지정묶음', '예외지정', '삭제', '파일명', '가로px', '세로px', '바이트', '비고_스쿨존', '비고_스쿨존명', '비고_정책유예', '비고_유예구간명', '비고_유예허용', '비고_판정', '비고'],
+    ...shots.map(x => [x.id, x.sessId, x.seq, x.tl, x.t, x.lat ?? '', x.lng ?? '', x.acc ?? '', x.gAge ?? '', x.posM || '', x.warm ? 'Y' : '', x.label, lblName(x.label), x.grp ?? '', x.ex ? 1 : 0, x.del ? 1 : 0, x.del ? '' : x.file, x.w, x.h, x.bytes,
+      ...(b => [b.sz ? 'Y' : 'N', b.szN || '', b.yy || '', b.yyN || '', b.yyT || '', x.bigoSrc || (x.bigo ? '자동' : x.label === '7' ? '현장지정(코드7)' : 'GPS없음'), BIGO.text(b)])(x.bigo || (x.label === '7' ? { sz: true } : {}))])]);
   const trkCsv = toCSV([['session_id', '시각_ms', '시각', '위도', '경도', '정확도m', '속도mps', '진행방향deg'], ...trk.map(p => [p.sessId, p.t, lt(p.t), p.lat, p.lng, p.acc, p.spd ?? '', p.hdg ?? ''])]);
   const evCsv = toCSV([['시각_ms', '시각', 'session_id', '종류', '내용'], ...ev.map(e => [e.t, lt(e.t), e.sessId, e.kind, e.info])]);
   const man = { app: APP.name, ver: APP.ver, kind: 'photo-survey', format: 1, exportedAt: nowLocal(), date, surveyor: { sid: S.cfg.sid, name: S.cfg.name, tel: S.cfg.tel }, device: DEV_ID, blockSrc: BLK_SRC,
     counts: { sessions: ss.length, photos: shots.filter(x => !x.del).length, deleted: shots.filter(x => x.del).length, pending: shots.filter(x => !x.del && x.label === '').length, track: trk.length, events: ev.length },
-    labels: Object.fromEntries(LBL.map(l => [l.c, l.n])), rules: { labeling: '사진마다 유형 지정(건별)', side: '도로 한쪽 면만, 찍을 차를 진행방향 오른쪽에 두고 걷는다', schoolZone: '현장 지정(코드 7) + 사무실에서 경계자료로 보완 판정' } };
+    labels: Object.fromEntries(LBL.map(l => [l.c, l.n])), rules: { labeling: '사진마다 유형 지정(건별)', side: '도로 한쪽 면만, 찍을 차를 진행방향 오른쪽에 두고 걷는다', schoolZone: 'v0.2.9부터 유형이 아니라 비고(비고_스쿨존). 예전 코드 7은 비고_스쿨존 Y로 내보냄', bigo: `사진 위치에서 단속지도 참고선까지 스쿨존 ${BIGO_M.sz}m·유예구간 ${BIGO_M.yy}m 이내면 자동 표시(비고_판정 자동), 조사원이 고치면 수동`, labelOrder: LBL.filter(l => !l.hide).map(l => l.n).join(' > '), gps: `v0.2.10: 정확도 ${GF.maxAcc}m 초과·초당 ${GF.spd}m 넘게 튄 값 제외, 셔터 앞뒤 ${GF.win / 1000}초 가중평균(위치보정), GPS 켠 뒤·다시 잡은 뒤 ${GF.warmMs / 1000}초 예열(예열중 Y). 궤적(track.csv)은 받은 그대로` } };
   const entries = [{ name: 'manifest.json', data: JSON.stringify(man, null, 2) }, { name: 'sessions.csv', data: sessCsv }, { name: 'photos.csv', data: shotCsv }, { name: 'track.csv', data: trkCsv }, { name: 'events.csv', data: evCsv }];
   let miss = 0;
   for (const x of shots) { if (x.del) continue; const im = await tx('shotimg', 'readonly', st2 => st2.get(x.id)); if (!im || !im.blob) { miss++; continue; } entries.push({ name: x.file, data: im.blob, crc: x.crc }); }
@@ -1135,7 +1246,7 @@ function bindPhotoSet() {
 /* 버튼 연결 */
 (function bindCam() {
   const g = $('camLbl2');
-  LBL.forEach(l => { const b = document.createElement('button'); b.textContent = l.s || l.n; b.dataset.c = l.c; b.className = 'lb ' + (l.k || 'no'); b.onclick = () => labelPhoto(l.c); g.appendChild(b); });
+  LBL.filter(l => !l.hide).forEach(l => { const b = document.createElement('button'); b.textContent = l.s || l.n; b.dataset.c = l.c; b.className = 'lb ' + (l.k || 'no'); b.onclick = () => labelPhoto(l.c); g.appendChild(b); });
   $('cShot').onclick = shoot;
   $('camV').onclick = () => { if (ZM.pinch || Date.now() - ZM.pinchAt < 450) return; shoot(); };   // 두 손가락 확대 직후의 터치는 촬영으로 보지 않음
   $('camUndoShot').onclick = undoShot;

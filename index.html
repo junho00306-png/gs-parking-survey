@@ -3,9 +3,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1e3a8a">
-<title>주차실태 현장조사 v0.2.14 배포본 2026-11-30</title>
+<title>주차실태 현장조사 v0.2.15 배포본 2026-11-30</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
 <style>
 :root{--bl:#1e40af;--bl2:#dbeafe;--gr:#047857;--gr2:#d1fae5;--rd:#b91c1c;--rd2:#fee2e2;--am:#b45309;--am2:#fef3c7;--g0:#f8fafc;--g1:#f1f5f9;--g2:#e2e8f0;--g4:#94a3b8;--g6:#475569;--g9:#0f172a;--r:10px}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -38,6 +39,8 @@ html,body{height:100%;font-family:-apple-system,"Noto Sans KR","Malgun Gothic",s
 .enfP .k{font-weight:800}
 .enfP .n{margin-top:5px;padding:5px 7px;border-radius:6px;background:#fef3c7;color:#78350f;font-size:12px}
 #mapWrap{position:relative;flex:1;min-height:0;display:flex}
+#mapCmp{position:absolute;right:10px;top:88px;z-index:900;width:46px;height:46px;border-radius:50%;border:1px solid #c9d7dd;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+#mapCmp svg{transition:transform .08s linear}
 #locBtn{position:absolute;left:10px;bottom:12px;z-index:900;width:44px;height:44px;border-radius:22px;border:0;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3);font-size:20px}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:2000;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.25);display:none;flex-direction:column;max-height:100dvh}
 .sheet.open{display:flex}
@@ -110,6 +113,14 @@ input.memo{width:100%;margin-top:8px;padding:9px;border:1px solid var(--g2);bord
 .it .n{min-width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;background:var(--g4)}
 .it .n.ok{background:var(--gr)}.it .n.no{background:var(--rd)}.it .n.f{background:var(--bl)}
 .it .m{flex:1;min-width:0}
+.ex-b{display:flex;flex-direction:column;gap:4px;flex-shrink:0}
+.ex-all{display:flex;gap:10px;align-items:center;padding:10px;margin:6px 0 4px;border:1.5px solid var(--bl);border-radius:var(--r);background:#eff6ff}
+.ex-all .m,.ex-s .m{flex:1;min-width:0}.ex-all .a{font-weight:800;font-size:15px;color:var(--bl)}.ex-all .b,.ex-s .b{font-size:12px;color:var(--g6);margin-top:2px}
+.ex-d{border-bottom:2px solid var(--g2);padding-bottom:4px;margin-bottom:2px}.ex-d>.it{border-bottom:0}
+.ex-s{display:flex;gap:8px;align-items:center;margin:0 0 4px 14px;padding:7px 8px;border-radius:8px;border-left:4px solid var(--g4);background:var(--g0)}
+.ex-s .a{font-weight:700;font-size:13.5px}.ex-s .a small{font-weight:500;color:var(--g6)}
+.ex-s.ok{border-left-color:var(--gr)}.ex-s.ok .cnt{color:var(--gr);font-weight:700}.ex-s.no{border-left-color:var(--rd);background:#fff7f7}
+.ex-s .ex-b{flex-direction:row}
 .it .a{font-weight:700;font-size:15px}
 .it .b{font-size:12px;color:var(--g6);margin-top:1px}
 .st{font-size:11px;padding:2px 7px;border-radius:9px;font-weight:700}
@@ -199,7 +210,7 @@ table.sum th{background:var(--g1);font-weight:700}
 <body>
 <div id="app">
   <div id="hdr">
-    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.14</span></div>
+    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.15</span></div>
     <span class="chip" id="gpsChip">GPS 대기</span>
   </div>
   <div id="bar">
@@ -293,12 +304,13 @@ table.sum th{background:var(--g1);font-weight:700}
 /* =========================================================
    주차장 수급 및 안전관리 실태조사 — 주차실태(수요) 사진조사 앱
    - 자료는 이 기기 브라우저(IndexedDB)에만 저장. 외부 전송 없음.
+   - v0.2.15: 내보내기를 전체 한 번에·날짜별·끝난 구간별로 나눔, 구간마다 다운로드·공유 횟수 표시. 지도 두 손가락 회전 + 나침반(북쪽 위로) 단추.
    - v0.2.14: 새 버전 알림 — 더 새 버전이 올라와 있으면 위쪽에 알림이 뜨고 [업데이트]로 바로 받음.
    - v0.2.13: [폰에서 정리] 대기 기간을 없앰 — 확인만 거치면 바로 지울 수 있음. 내보내지 않은(잘못 조사한) 날짜도 [내보내지 않고 지우기]로 지울 수 있음.
    - v0.2.11: 흔들림 적은 순간 촬영 — 셔터 뒤 최대 0.3초 동안 자이로로 폰 흔들림을 보고 가장 안정된 화면을 저장.
    - v0.2.8: 사진조사 전용. 주차시설·안전 조사는 별도 앱(광산구 주차시설조사), 직접입력 수요조사 화면은 뺌(예전 기록은 보관·내보내기 가능).
    ========================================================= */
-const APP = { name: 'pk-field', ver: '0.2.14', schema: 2 };
+const APP = { name: 'pk-field', ver: '0.2.15', schema: 2 };
 const SRC_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;   // 배포용 파일을 만들 때 쓰는 앱 원본
 /* 배포본 키 가림: 파일을 메모장으로 열었을 때 키가 그대로 보이지 않게 하는 정도(보안 장치 아님 — 지도 요청 주소에는 키가 실림) */
 function obf(t) { const s = Math.random().toString(36).slice(2, 10); const d = Array.from(t, (c, i) => c.charCodeAt(0) ^ s.charCodeAt(i % s.length)); return btoa(JSON.stringify({ s, d })); }
@@ -403,7 +415,8 @@ function normBlocks(gj) {
 }
 
 /* ===== 지도 ===== */
-const map = L.map('map', { zoomControl: false, minZoom: 10, maxZoom: 19, doubleClickZoom: false }).setView([35.19, 126.80], 13);
+const ROT_OK = !!(L.Map && L.Map.prototype && typeof L.Map.prototype.setBearing === 'function');   // leaflet-rotate를 못 받으면 회전 없이 그대로
+const map = L.map('map', Object.assign({ zoomControl: false, minZoom: 10, maxZoom: 19, doubleClickZoom: false }, ROT_OK ? { rotate: true, touchRotate: true, shiftKeyRotate: true, rotateControl: false, bearing: 0 } : {})).setView([35.19, 126.80], 13);
 L.control.zoom({ position: 'topright' }).addTo(map);
 map.createPane('pBlk').style.zIndex = 350;
 let baseLayer = null;
@@ -426,6 +439,27 @@ function drawBlocks() {
   }).addTo(map);
 }
 map.on('zoomend', () => $('map').classList.toggle('zoomlow', map.getZoom() < 15));
+
+/* ===== 지도 회전 (v0.2.15 · 주차시설조사 앱과 같은 방식) =====
+   두 손가락으로 돌리면 지도가 회전. 돌아가 있으면 나침반 단추가 나오고, 누르면 북쪽이 위로 돌아옴.
+   확대·축소하다 살짝(7° 이내) 돌아간 것은 손을 떼면 북쪽으로 되돌림 */
+(function initRot() {
+  if (!ROT_OK) return;
+  const c = document.createElement('button'); c.type = 'button'; c.id = 'mapCmp'; c.title = '북쪽을 위로'; c.setAttribute('aria-label', '북쪽을 위로');
+  c.innerHTML = '<svg viewBox="0 -2.5 24 26" width="32" height="34" style="overflow:visible"><path d="M12 2.5l4.2 9.5H7.8z" fill="#d33b3b"/><path d="M12 21.5L7.8 12h8.4z" fill="#9fb0ba"/><circle cx="12" cy="12" r="1.6" fill="#fff"/><text x="12" y="2.2" font-size="4.2" font-weight="800" text-anchor="middle" fill="#d33b3b">N</text></svg>';
+  ['click', 'dblclick', 'mousedown', 'touchstart', 'pointerdown', 'wheel'].forEach(t => c.addEventListener(t, e => e.stopPropagation()));
+  const norm = () => { let b = +map.getBearing() || 0; b = ((b % 360) + 360) % 360; return b > 180 ? b - 360 : b; };
+  const upd = () => { const b = norm(); c.style.display = Math.abs(b) > 0.5 ? '' : 'none'; const g = c.querySelector('svg'); if (g) g.style.transform = `rotate(${-b}deg)`; };
+  c.onclick = () => { try { map.setBearing(0); } catch (e) {} upd(); };
+  $('mapWrap').appendChild(c);
+  map.on('rotate move zoom moveend', upd);
+  map.getContainer().addEventListener('touchend', e => { if (e.touches && e.touches.length) return; setTimeout(() => { const b = norm(); if (b && Math.abs(b) < 7) { try { map.setBearing(0); } catch (e2) {} } upd(); }, 60); }, { passive: true });
+  /* 회전·확대 중에도 캔버스(사진 점·단속 참고선)가 지도와 같이 움직이도록 그 순간마다 다시 그림 */
+  let raf = 0;
+  const redraw = () => { if (map._animatingZoom) return; map.eachLayer(l => { if (l && l._ctx && l._layers && l._container && l._map && typeof l._update === 'function') { try { for (const id in l._layers) { const x = l._layers[id]; if (x && x._project) x._project(); } l._update(); } catch (e) {} } }); };
+  map.on('rotate', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; redraw(); }); });
+  upd();
+})();
 
 /* ===== 참고 표시: 어린이보호구역·정책 유예 구간 (v0.2.6) =====
    출처: 단속시설 시설현황 앱(단속지도). CCTV·단속범위는 넣지 않음.
@@ -613,6 +647,7 @@ function startPos() {
   return { ll: map.getCenter(), src: 'map', acc: null };
 }
 function showPinAbove(ll, sheetFrac) {   // 아래 시트에 가리지 않게 핀을 화면 위쪽 보이는 영역 가운데로
+  if (ROT_OK && map.getBearing()) { try { map.setBearing(0); } catch (e) {} }
   const r = $('map').getBoundingClientRect(), z = Math.max(map.getZoom(), 18);
   map.setView(ll, z, { animate: false });
   const sheetTop = window.innerHeight * (1 - sheetFrac);
@@ -1212,8 +1247,20 @@ function purgeAt(date) {
   return last + PURGE_WAIT_H * 3600e3;
 }
 const fmtAt = ms => { const d = new Date(ms); return `${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-async function exportDay(date) {
-  const st = dayStat(date); if (!st.ss.length) { toast('자료가 없습니다'); return; }
+/* 내보내기 (v0.2.15): 묶는 범위 — 전체(all) · 날짜(day) · 구간(sess) / 방법 — 다운로드(dl) · 공유(share)
+   구간마다 다운로드·공유 횟수(dlN·shN)와 마지막 때(dlAt·shAt)를 기록해서 무엇을 받았는지 구분 */
+const canShareZip = () => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.zip', { type: 'application/zip' })] })); } catch (e) { return false; } };
+function scopeSess(kind, key) {
+  if (kind === 'all') return S.sess.slice();
+  if (kind === 'day') return S.sess.filter(s => s.date === key);
+  return S.sess.filter(s => s.id === key);
+}
+async function exportDay(date, how) { return exportSet('day', date, how); }
+async function exportSet(kind, key, how) {
+  how = how === 'share' ? 'share' : 'dl';
+  const ss0 = scopeSess(kind, key); if (!ss0.length) { toast('자료가 없습니다'); return; }
+  const dates = [...new Set(ss0.map(s => s.date))].sort(), date = dates[0] || todayLocal();
+  const st = { ss: ss0, open: ss0.filter(s => !s.endAt).length };
   if (st.open && !(await ask('끝나지 않은 구간', `끝나지 않은 구간이 ${st.open}개 있습니다.\n지금까지 찍은 것만 담아 내보낼까요?`, '내보내기'))) return;
   toast('자료 묶음을 만드는 중…', 6000);
   const ss = st.ss.slice().sort((a, b) => a.startAt - b.startAt), ids = new Set(ss.map(s => s.id));
@@ -1229,7 +1276,7 @@ async function exportDay(date) {
       ...(b => [b.sz ? 'Y' : 'N', b.szN || '', b.yy || '', b.yyN || '', b.yyT || '', x.bigoSrc || (x.bigo ? '자동' : x.label === '7' ? '현장지정(코드7)' : 'GPS없음'), BIGO.text(b)])(x.bigo || (x.label === '7' ? { sz: true } : {}))])]);
   const trkCsv = toCSV([['session_id', '시각_ms', '시각', '위도', '경도', '정확도m', '속도mps', '진행방향deg'], ...trk.map(p => [p.sessId, p.t, lt(p.t), p.lat, p.lng, p.acc, p.spd ?? '', p.hdg ?? ''])]);
   const evCsv = toCSV([['시각_ms', '시각', 'session_id', '종류', '내용'], ...ev.map(e => [e.t, lt(e.t), e.sessId, e.kind, e.info])]);
-  const man = { app: APP.name, ver: APP.ver, kind: 'photo-survey', format: 1, exportedAt: nowLocal(), date, surveyor: { sid: S.cfg.sid, name: S.cfg.name, tel: S.cfg.tel }, device: DEV_ID, blockSrc: BLK_SRC,
+  const man = { app: APP.name, ver: APP.ver, kind: 'photo-survey', format: 1, exportedAt: nowLocal(), date, dates, scope: kind === 'all' ? '전체' : kind === 'day' ? '날짜' : '구간', surveyor: { sid: S.cfg.sid, name: S.cfg.name, tel: S.cfg.tel }, device: DEV_ID, blockSrc: BLK_SRC,
     counts: { sessions: ss.length, photos: shots.filter(x => !x.del).length, deleted: shots.filter(x => x.del).length, pending: shots.filter(x => !x.del && x.label === '').length, track: trk.length, events: ev.length },
     labels: Object.fromEntries(LBL.map(l => [l.c, l.n])), rules: { labeling: '사진마다 유형 지정(건별)', side: '도로 한쪽 면만, 찍을 차를 진행방향 오른쪽에 두고 걷는다', schoolZone: 'v0.2.9부터 유형이 아니라 비고(비고_스쿨존). 예전 코드 7은 비고_스쿨존 Y로 내보냄', bigo: `사진 위치에서 단속지도 참고선까지 스쿨존 ${BIGO_M.sz}m·유예구간 ${BIGO_M.yy}m 이내면 자동 표시(비고_판정 자동), 조사원이 고치면 수동`, labelOrder: LBL.filter(l => !l.hide).map(l => l.n).join(' > '), gps: `v0.2.10: 정확도 ${GF.maxAcc}m 초과·초당 ${GF.spd}m 넘게 튄 값 제외, 셔터 앞뒤 ${GF.win / 1000}초 가중평균(위치보정), GPS 켠 뒤·다시 잡은 뒤 ${GF.warmMs / 1000}초 예열(예열중 Y). 궤적(track.csv)은 받은 그대로` } };
   const entries = [{ name: 'manifest.json', data: JSON.stringify(man, null, 2) }, { name: 'sessions.csv', data: sessCsv }, { name: 'photos.csv', data: shotCsv }, { name: 'track.csv', data: trkCsv }, { name: 'events.csv', data: evCsv }];
@@ -1244,11 +1291,20 @@ async function exportDay(date) {
   if (!bl.length) bl = [...new Set(ss.map(s => s.startBlock).filter(Boolean))].map(String);
   const blkTxt = bl.length ? '블록' + bl.slice(0, 3).join('·') + (bl.length > 3 ? `외${bl.length - 3}` : '') : '블록미상';
   const bands = [...new Set(ss.map(s => s.band))], bandTxt = bands.length > 1 ? '주야간' : bands[0] || '';
-  const name = `광산구_주차수요조사_${blkTxt}_${bandTxt}_${date.replace(/-/g, '')}_${stamp().slice(9)}_${S.cfg.sid || '조사원'}.zip`;
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  const at = nowLocal(); await safeMany(ss.map(s => { s.exportedAt = at; return ['sess', s]; }));
-  await ask('내보냈습니다', `${name}\n${(blob.size / 1048576).toFixed(1)}MB · 사진 ${man.counts.photos}장${miss ? `\n⚠ 사진 파일 ${miss}장을 찾지 못했습니다` : ''}\n\n폰의 [다운로드] 폴더에 저장됩니다. 케이블로 PC에 옮긴 뒤, PC에서 파일이 열리는지 확인하고 나서 폰 자료를 정리하세요.`, '확인');
+  const dTxt = dates.length > 1 ? `${dates[0].replace(/-/g, '')}-${dates[dates.length - 1].slice(5).replace(/-/g, '')}` : date.replace(/-/g, '');
+  const sTxt = kind === 'all' ? '_전체' : kind === 'sess' ? `_구간${ss[0].no || 1}` : '';
+  const name = `광산구_주차수요조사_${blkTxt}_${bandTxt}_${dTxt}${sTxt}_${stamp().slice(9)}_${S.cfg.sid || '조사원'}.zip`;
+  if (how === 'share') {
+    try { await navigator.share({ files: [new File([blob], name, { type: 'application/zip' })], title: name }); }
+    catch (e) { if (e && e.name === 'AbortError') { toast('공유를 취소했습니다'); return; } await ask('공유할 수 없습니다', `이 폰·브라우저는 ZIP 공유를 지원하지 않습니다.\n[다운로드]로 저장한 뒤 크롬 ⋮ > 다운로드에서 공유하세요.\n(${e && e.message || e})`, '확인'); return; }
+  } else {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  const at = nowLocal();
+  await safeMany(ss.map(s => { s.exportedAt = at; if (how === 'share') { s.shN = (s.shN || 0) + 1; s.shAt = at; } else { s.dlN = (s.dlN || 0) + 1; s.dlAt = at; } return ['sess', s]; }));
+  evt(how === 'share' ? 'share' : 'export', { scope: kind, key: kind === 'all' ? '' : key, file: name, photos: man.counts.photos });
+  await ask(how === 'share' ? '공유했습니다' : '내보냈습니다', `${name}\n${(blob.size / 1048576).toFixed(1)}MB · 구간 ${ss.length}개 · 사진 ${man.counts.photos}장${miss ? `\n⚠ 사진 파일 ${miss}장을 찾지 못했습니다` : ''}\n\n${how === 'share' ? '공유한 앱에서 잘 받았는지 확인하세요. 폰에는 파일이 남지 않습니다.' : '폰의 [다운로드] 폴더에 저장됩니다. 케이블로 PC에 옮기거나 크롬 ⋮ > 다운로드에서 공유한 뒤, 파일이 열리는지 확인하고 나서 폰 자료를 정리하세요.'}`, '확인');
   renderSet();
 }
 async function purgeDay(date) {
@@ -1283,15 +1339,28 @@ function photoListHtml() {
 /* 설정 카드 */
 function photoSetHtml() {
   if (Date.now() - STO.at > 10000) stoRefresh().then(() => { if (stack.includes('shSet') && S.cfg.role === 'photo') renderSet(); });
-  const ds = photoDates();
+  const ds = photoDates(), shr = canShareZip();
+  const cntTxt = s => `다운로드 ${s.dlN || 0}회 · 공유 ${s.shN || 0}회`;
+  const never = s => !(s.dlN || s.shN || s.exportedAt);
+  const hm = t => esc(String(t || '').slice(5, 16).replace('-', '/'));
+  const btns = (k, v, small) => `<button class="btn sm p" data-ex="${k}" data-k="${esc(v)}"${small ? ' style="padding:6px 9px"' : ''}>다운로드</button>${shr ? `<button class="btn sm" data-ex="${k}" data-k="${esc(v)}" data-share="1"${small ? ' style="padding:6px 9px"' : ''}>공유</button>` : ''}`;
+  const sessRow = s => { const st = dayStat(s.date), sh = st.sh.filter(x => x.sessId === s.id), pend = sh.filter(x => x.label === '').length;
+    return `<div class="ex-s ${never(s) ? 'no' : 'ok'}"><div class="m"><div class="a">구간 ${s.no || ''} <small>${esc((s.startLocal || '').slice(11, 16))}~${s.endAt ? esc((s.endLocal || '').slice(11, 16)) : ''}</small>${s.endAt ? '' : ' <b style="color:#b45309">진행중</b>'}</div>
+      <div class="b">사진 ${sh.length}장${pend ? ` · 미지정 ${pend}` : ''} · <span class="cnt">${cntTxt(s)}</span>${s.dlAt || s.shAt ? ` · 마지막 ${hm((s.dlAt || '') > (s.shAt || '') ? s.dlAt : s.shAt)}` : (s.exportedAt ? ` · 내보냄 ${hm(s.exportedAt)}` : ' · <b style="color:#b91c1c">아직 안 내보냄</b>')}</div></div>
+      <div class="ex-b">${s.endAt ? btns('sess', s.id, true) : ''}</div></div>`; };
+  const allN = S.sess.length, allNever = S.sess.filter(never).length, allPh = S.shots.filter(x => !x.del).length;
   return `<div class="card"><h4>📦 사진조사 자료 묶음 (ZIP)</h4>
-    <div class="note">하루 조사가 끝나면 날짜별 ZIP을 내보내 케이블로 PC에 옮기세요. ZIP이 원본 자료입니다(사진·궤적·지정 기록 포함).<br>사진은 폰 갤러리가 아니라 <b>이 앱 저장소</b>에 있습니다. 크롬 '사이트 데이터 삭제'를 하면 내보내지 않은 사진이 사라집니다.</div>
-    <div class="note ${STO.free != null && STO.free < STO_MIN ? 'warn' : ''}">💾 남은 저장공간 약 ${STO.free == null ? '확인 중' : fmtGB(STO.free)} (사진 1장 ≈ 0.4MB) · 내보내지 않은 사진 ${unexported()}장 · 내보낸 날짜는 [폰에서 정리]로 비우세요<br>※ 폰 ‘다운로드’ 폴더에 저장된 ZIP 파일은 앱이 지울 수 없습니다. PC로 옮긴 뒤 폰의 [내 파일] 앱에서 직접 지우세요.</div>
-    ${ds.length ? ds.map(d => { const st = dayStat(d); return `<div class="it"><div class="m"><div class="a">${d}</div><div class="b">구간 ${st.ss.length} · 사진 ${st.n}장 · 약 ${(st.bytes / 1048576).toFixed(0)}MB${st.pend ? ` · 미지정 ${st.pend}` : ''}${st.open ? ' · <b style="color:#b45309">진행중 구간 있음</b>' : ''}<br>${st.exported ? '✓ 내보냄 ' + esc(st.ss[0].exportedAt) : '<b style="color:#b91c1c">아직 안 내보냄</b>'}</div></div><div style="display:flex;flex-direction:column;gap:4px"><button class="btn sm p" data-exd="${d}">내보내기</button>${Date.now() >= purgeAt(d) ? `<button class="btn sm d" data-pgd="${d}">${st.exported ? '폰에서 정리' : '내보내지 않고 지우기'}</button>` : `<button class="btn sm" data-pgd="${d}" style="opacity:.6;font-size:11px;line-height:1.25">정리 가능<br>${fmtAt(purgeAt(d))}부터</button>`}</div></div>`; }).join('') : '<div class="empty">아직 자료가 없습니다</div>'}
+    <div class="note">ZIP이 원본 자료입니다(사진·궤적·지정 기록 포함). <b>전체 한 번에</b>, <b>날짜별</b>, 또는 <b>끝난 구간(조사)마다 따로</b> 내보낼 수 있습니다. 구간마다 다운로드·공유한 횟수가 남아서, 무엇을 받았는지 구분할 수 있습니다.<br>사진은 폰 갤러리가 아니라 <b>이 앱 저장소</b>에 있습니다. 크롬 '사이트 데이터 삭제'를 하면 내보내지 않은 사진이 사라집니다.</div>
+    <div class="note ${STO.free != null && STO.free < STO_MIN ? 'warn' : ''}">💾 남은 저장공간 약 ${STO.free == null ? '확인 중' : fmtGB(STO.free)} (사진 1장 ≈ 0.4MB) · 내보내지 않은 사진 ${unexported()}장 · 내보낸 날짜는 [폰에서 정리]로 비우세요<br>※ 폰 ‘다운로드’ 폴더에 저장된 ZIP 파일은 앱이 지울 수 없습니다. 크롬 ⋮ > 다운로드(또는 [내 파일] 앱)에서 공유·삭제하세요.${shr ? '' : '<br>※ 이 브라우저는 ZIP을 앱에서 바로 공유할 수 없어 [다운로드]만 보입니다.'}</div>
+    ${ds.length ? `<div class="ex-all"><div class="m"><div class="a">전체 한 번에</div><div class="b">${ds.length}일 · 구간 ${allN}개 · 사진 ${allPh}장${allNever ? ` · <b style="color:#b91c1c">안 내보낸 구간 ${allNever}개</b>` : ' · 모두 한 번 이상 내보냄'}</div></div><div class="ex-b">${btns('all', '')}</div></div>` : ''}
+    ${ds.length ? ds.map(d => { const st = dayStat(d), ss = st.ss.slice().sort((a, b) => (a.startAt || 0) - (b.startAt || 0)); return `<div class="ex-d">
+      <div class="it"><div class="m"><div class="a">${d}</div><div class="b">구간 ${st.ss.length} · 사진 ${st.n}장 · 약 ${(st.bytes / 1048576).toFixed(0)}MB${st.pend ? ` · 미지정 ${st.pend}` : ''}${st.open ? ' · <b style="color:#b45309">진행중 구간 있음</b>' : ''}</div></div>
+      <div class="ex-b">${btns('day', d)}${Date.now() >= purgeAt(d) ? `<button class="btn sm d" data-pgd="${d}">${st.exported ? '폰에서 정리' : '내보내지 않고 지우기'}</button>` : `<button class="btn sm" data-pgd="${d}" style="opacity:.6;font-size:11px;line-height:1.25">정리 가능<br>${fmtAt(purgeAt(d))}부터</button>`}</div></div>
+      ${ss.map(sessRow).join('')}</div>`; }).join('') : '<div class="empty">아직 자료가 없습니다</div>'}
   </div>`;
 }
 function bindPhotoSet() {
-  document.querySelectorAll('[data-exd]').forEach(b => b.onclick = () => exportDay(b.dataset.exd));
+  document.querySelectorAll('[data-ex]').forEach(b => b.onclick = async () => { if (b.disabled) return; document.querySelectorAll('[data-ex]').forEach(x => x.disabled = true); try { await exportSet(b.dataset.ex, b.dataset.k, b.dataset.share ? 'share' : 'dl'); } finally { document.querySelectorAll('[data-ex]').forEach(x => x.disabled = false); } });
   document.querySelectorAll('[data-pgd]').forEach(b => b.onclick = () => purgeDay(b.dataset.pgd));
 }
 

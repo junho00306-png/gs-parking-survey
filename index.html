@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1e3a8a">
-<title>주차실태 현장조사 v0.2.15 배포본 2026-11-30</title>
+<title>주차실태 현장조사 v0.2.16 배포본 2026-11-30</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
@@ -210,7 +210,7 @@ table.sum th{background:var(--g1);font-weight:700}
 <body>
 <div id="app">
   <div id="hdr">
-    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.15</span></div>
+    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.16</span></div>
     <span class="chip" id="gpsChip">GPS 대기</span>
   </div>
   <div id="bar">
@@ -304,13 +304,14 @@ table.sum th{background:var(--g1);font-weight:700}
 /* =========================================================
    주차장 수급 및 안전관리 실태조사 — 주차실태(수요) 사진조사 앱
    - 자료는 이 기기 브라우저(IndexedDB)에만 저장. 외부 전송 없음.
+   - v0.2.16: 지도 회전 때 블록경계·스쿨존·유예구간도 같이 돌고 지도 위에 보이게. 내 위치를 따라가는 중에는 두 손가락 회전·확대가 화면 가운데(내 위치) 기준이라 점이 튀지 않음.
    - v0.2.15: 내보내기를 전체 한 번에·날짜별·끝난 구간별로 나눔, 구간마다 다운로드·공유 횟수 표시. 지도 두 손가락 회전 + 나침반(북쪽 위로) 단추.
    - v0.2.14: 새 버전 알림 — 더 새 버전이 올라와 있으면 위쪽에 알림이 뜨고 [업데이트]로 바로 받음.
    - v0.2.13: [폰에서 정리] 대기 기간을 없앰 — 확인만 거치면 바로 지울 수 있음. 내보내지 않은(잘못 조사한) 날짜도 [내보내지 않고 지우기]로 지울 수 있음.
    - v0.2.11: 흔들림 적은 순간 촬영 — 셔터 뒤 최대 0.3초 동안 자이로로 폰 흔들림을 보고 가장 안정된 화면을 저장.
    - v0.2.8: 사진조사 전용. 주차시설·안전 조사는 별도 앱(광산구 주차시설조사), 직접입력 수요조사 화면은 뺌(예전 기록은 보관·내보내기 가능).
    ========================================================= */
-const APP = { name: 'pk-field', ver: '0.2.15', schema: 2 };
+const APP = { name: 'pk-field', ver: '0.2.16', schema: 2 };
 const SRC_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;   // 배포용 파일을 만들 때 쓰는 앱 원본
 /* 배포본 키 가림: 파일을 메모장으로 열었을 때 키가 그대로 보이지 않게 하는 정도(보안 장치 아님 — 지도 요청 주소에는 키가 실림) */
 function obf(t) { const s = Math.random().toString(36).slice(2, 10); const d = Array.from(t, (c, i) => c.charCodeAt(0) ^ s.charCodeAt(i % s.length)); return btoa(JSON.stringify({ s, d })); }
@@ -418,7 +419,8 @@ function normBlocks(gj) {
 const ROT_OK = !!(L.Map && L.Map.prototype && typeof L.Map.prototype.setBearing === 'function');   // leaflet-rotate를 못 받으면 회전 없이 그대로
 const map = L.map('map', Object.assign({ zoomControl: false, minZoom: 10, maxZoom: 19, doubleClickZoom: false }, ROT_OK ? { rotate: true, touchRotate: true, shiftKeyRotate: true, rotateControl: false, bearing: 0 } : {})).setView([35.19, 126.80], 13);
 L.control.zoom({ position: 'topright' }).addTo(map);
-map.createPane('pBlk').style.zIndex = 350;
+const mkPane = (n, z) => { const p = map.createPane(n, ROT_OK && map._rotatePane ? map._rotatePane : undefined); p.style.zIndex = z; return p; };   // v0.2.16
+mkPane('pBlk', 350);
 let baseLayer = null;
 function setLayer() {
   if (baseLayer) { map.removeLayer(baseLayer); baseLayer = null; }
@@ -496,7 +498,7 @@ const BIGO = (() => {
   return { init, tag, text };
 })();
 BIGO.init(ENF);
-map.createPane('pEnf').style.zIndex = 380;
+mkPane('pEnf', 380);
 const enfRen = L.canvas({ pane: 'pEnf', tolerance: 10 });
 const enfY = L.layerGroup(), enfR = L.layerGroup();
 const ENF_NOTE = '정책상 단속을 유예할 뿐, 주차구획이 없으면 판정은 <b>불법</b>입니다.<br>유형은 우선순위대로 하나 고르고(없으면 <b>황색선</b>), 유예구간 여부는 <b>비고에 자동 표시</b>됩니다.';
@@ -535,7 +537,11 @@ function applyEnf() {
 
 
 /* ===== GPS ===== */
-let gps = null, gpsMk = null, gpsCir = null, follow = true;
+let gps = null, gpsMk = null, gpsCir = null, follow = true, touching = 0, touchEnd = 0;
+const setFollow = v => { follow = v; map.options.touchZoom = v ? 'center' : true; };   // v0.2.16: 따라가는 중에는 확대·회전 중심 = 화면 가운데
+map.getContainer().addEventListener('touchstart', e => { touching = e.touches.length; }, { passive: true });
+map.getContainer().addEventListener('touchend', e => { touching = e.touches.length; touchEnd = Date.now(); }, { passive: true });
+map.getContainer().addEventListener('touchcancel', e => { touching = e.touches.length; touchEnd = Date.now(); }, { passive: true });
 /* v0.2.10 GPS 다듬기
    ① 튄 값 거르기: 정확도 30m 넘는 값, 바로 전 좋은 값에서 걸어서 못 갈 만큼(초당 4m + 정확도) 튄 값은 사진 위치에 안 씀
    ② 평균내기: 셔터 앞뒤 3초의 좋은 값을 정확도 좋은 쪽에 무게를 둬 평균 (찍고 3초 뒤 위치를 고쳐 저장)
@@ -591,7 +597,7 @@ function startGPS() {
       gpsCir = L.circle(ll, { radius: gps.acc, color: '#2563eb', weight: 1, fillOpacity: .1, interactive: false }).addTo(map);
       gpsMk = L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1, interactive: false }).addTo(map);
       map.setView(ll, 18);
-    } else { gpsMk.setLatLng(ll); gpsCir.setLatLng(ll).setRadius(gps.acc); if (follow && !sheetOpen()) map.panTo(ll, { animate: true }); }
+    } else { gpsMk.setLatLng(ll); gpsCir.setLatLng(ll).setRadius(gps.acc); if (follow && !sheetOpen() && !touching && Date.now() - touchEnd > 1500 && !map._animatingZoom) map.panTo(ll, { animate: true }); }
     updCurBlk();
     logTrk(p); updCamHdr();
   }, e => setChip(e.code === 1 ? 'GPS 권한 거부' : 'GPS 오류', 'bad'), { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
@@ -603,8 +609,9 @@ function updCurBlk() {
   const id = b ? b.block_id : null;
   if (id !== selBlk) { selBlk = id; drawBlocks(); }
 }
-map.on('dragstart', () => { follow = false; });
-$('locBtn').onclick = () => { follow = true; if (gps) map.setView([gps.lat, gps.lng], Math.max(map.getZoom(), 18)); else toast('GPS 신호를 기다리는 중입니다'); };
+map.on('dragstart', () => setFollow(false));
+setFollow(true);
+$('locBtn').onclick = () => { setFollow(true); if (gps) map.setView([gps.lat, gps.lng], Math.max(map.getZoom(), 18)); else toast('GPS 신호를 기다리는 중입니다'); };
 
 /* ===== 지도 표시: 차량·시설 ===== */
 /* ===== 차종 (국토부 주차정보시스템 기준 + 화물 밤샘주차 구분) =====

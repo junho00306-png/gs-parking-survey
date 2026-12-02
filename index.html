@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1e3a8a">
-<title>주차실태 현장조사 v0.2.17 배포본 2026-11-30</title>
+<title>주차실태 현장조사 v0.2.18 배포본 2026-12-02</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
@@ -203,6 +203,27 @@ table.sum th{background:var(--g1);font-weight:700}
 .cbig{flex:1;border:0;border-radius:16px;font-size:20px;font-weight:800;padding:16px 0;line-height:1.1}
 .cbig small{display:block;font-size:12px;font-weight:700;margin-top:3px}
 @keyframes pl{50%{filter:brightness(1.3)}}
+/* 미지정 모아보기 v0.2.18 */
+#camPend{position:absolute;inset:0;z-index:5;background:#0f172a;display:none;flex-direction:column}
+#shCam.pm #camPend{display:flex}
+#shCam.pm #camStrip,#shCam.pm .cbar,#shCam.pm .cbot,#shCam.pm #camMap,#shCam.pm #camEnd{display:none}
+.pmh{display:flex;align-items:center;gap:6px;padding:8px 10px;background:#78350f;flex-shrink:0}
+.pmh b{flex:1;font-size:14px}
+.pmh .btn{background:#1e293b;border-color:#334155;color:#fff}
+.pmh .btn.d{background:#fee2e2;color:#b91c1c;border-color:#fca5a5}
+#pmBig{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;background:#000}
+#pmBig img{max-width:100%;max-height:100%;object-fit:contain}
+#pmBig .cap{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.65);padding:3px 9px;border-radius:10px;font-size:13px;font-weight:800}
+#pmBig .nv{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:0;border-radius:10px;background:rgba(15,23,42,.6);color:#fff;font-size:26px;font-weight:800}
+#pmBig .nv.l{left:6px}#pmBig .nv.r{right:6px}
+.pmdone{text-align:center;padding:20px;font-size:15px;line-height:1.6}
+.pmdone .btn{margin:6px;font-size:16px;padding:12px 18px}
+#pmList{display:flex;gap:6px;overflow-x:auto;padding:6px 10px;background:#0b1220;flex-shrink:0}
+#pmList .th{position:relative;flex:0 0 auto;width:64px;height:64px;border-radius:6px;overflow:hidden;border:2px solid #f59e0b}
+#pmList .th img{width:100%;height:100%;object-fit:cover}
+#pmList .th i{position:absolute;left:2px;bottom:1px;font-size:11px;font-style:normal;font-weight:800;text-shadow:0 0 3px #000}
+#pmList .th.tg{border-color:#facc15;box-shadow:0 0 0 2px #facc15}
+#camLast.lk{text-decoration:underline;cursor:pointer}
 #cShot{flex:1.25;background:#fff;color:#000}
 #cShot:active{background:#cbd5e1}
 </style>
@@ -210,7 +231,7 @@ table.sum th{background:var(--g1);font-weight:700}
 <body>
 <div id="app">
   <div id="hdr">
-    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.17</span></div>
+    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.18</span></div>
     <span class="chip" id="gpsChip">GPS 대기</span>
   </div>
   <div id="bar">
@@ -286,6 +307,7 @@ table.sum th{background:var(--g1);font-weight:700}
 <div class="sheet full" id="shCam">
   <div class="camh"><div class="grow"><b id="camSess"></b><div id="camInfo"></div></div><button class="btn sm" id="camMap">🗺 지도</button><button class="btn sm d" id="camEnd">조사 끝</button></div>
   <div class="camwrap"><video id="camV" playsinline="" muted="" autoplay=""></video><div class="guide"></div><div id="camMsg"></div><div id="camFlash"></div><div id="camZoomV"></div><div id="camZoom"></div>
+    <div id="camPend"><div class="pmh"><b id="pmTitle"></b><button class="btn sm" id="pmBack">← 촬영</button><button class="btn sm d" id="pmEnd">그대로 끝내기</button></div><div id="pmBig"></div><div id="pmList"></div></div>
   </div>
   <div class="strip" id="camStrip"></div>
   <div class="cbar"><button class="btn sm" id="camUndoShot">↶ 사진 취소</button><button class="btn sm" id="camTorch" style="display:none">🔦</button><span class="grow" id="camLast"></span></div>
@@ -304,6 +326,7 @@ table.sum th{background:var(--g1);font-weight:700}
 /* =========================================================
    주차장 수급 및 안전관리 실태조사 — 주차실태(수요) 사진조사 앱
    - 자료는 이 기기 브라우저(IndexedDB)에만 저장. 외부 전송 없음.
+   - v0.2.18: [조사 끝]을 눌렀을 때 미지정 사진이 있으면 '미지정 모아보기' 화면 — 미지정만 크게 한 장씩 보며 바로 유형 지정(지정하면 다음 미지정으로). 촬영 중 '⚠ 미지정' 알림을 눌러도 열림.
    - v0.2.17: 두 손가락 확대·회전 중에도 그림(블록경계·스쿨존·유예구간·사진 점·내 위치)이 지도에 붙어 움직이게 — 주차시설조사 앱과 같은 설정(캔버스 그리기·확대 애니메이션 끔·움직이는 순간마다 다시 그림).
    - v0.2.16: 지도 회전 때 블록경계·스쿨존·유예구간도 같이 돌고 지도 위에 보이게. 내 위치를 따라가는 중에는 두 손가락 회전·확대가 화면 가운데(내 위치) 기준이라 점이 튀지 않음.
    - v0.2.15: 내보내기를 전체 한 번에·날짜별·끝난 구간별로 나눔, 구간마다 다운로드·공유 횟수 표시. 지도 두 손가락 회전 + 나침반(북쪽 위로) 단추.
@@ -312,7 +335,7 @@ table.sum th{background:var(--g1);font-weight:700}
    - v0.2.11: 흔들림 적은 순간 촬영 — 셔터 뒤 최대 0.3초 동안 자이로로 폰 흔들림을 보고 가장 안정된 화면을 저장.
    - v0.2.8: 사진조사 전용. 주차시설·안전 조사는 별도 앱(광산구 주차시설조사), 직접입력 수요조사 화면은 뺌(예전 기록은 보관·내보내기 가능).
    ========================================================= */
-const APP = { name: 'pk-field', ver: '0.2.17', schema: 2 };
+const APP = { name: 'pk-field', ver: '0.2.18', schema: 2 };
 const SRC_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;   // 배포용 파일을 만들 때 쓰는 앱 원본
 /* 배포본 키 가림: 파일을 메모장으로 열었을 때 키가 그대로 보이지 않게 하는 정도(보안 장치 아님 — 지도 요청 주소에는 키가 실림) */
 function obf(t) { const s = Math.random().toString(36).slice(2, 10); const d = Array.from(t, (c, i) => c.charCodeAt(0) ^ s.charCodeAt(i % s.length)); return btoa(JSON.stringify({ s, d })); }
@@ -695,6 +718,7 @@ window.addEventListener('popstate', () => {
   if ($('dlg').classList.contains('open')) { $('dNo').click(); history.pushState({ pk: 1 }, ''); return; }
   const id = stack[stack.length - 1];
   if (id === 'shReg') { toast('이름과 조사원 번호를 입력하고 [시작]을 누르세요'); history.pushState({ pk: 1 }, ''); return; }
+  if (id === 'shCam' && CAM.pm) { pmClose(); history.pushState({ pk: 1 }, ''); return; }
   if (id === 'shCam') { toast('조사를 끝내려면 [조사 끝], 지도는 [지도]를 누르세요'); history.pushState({ pk: 1 }, ''); return; }
   if (id) { closeSheet(id); history.pushState({ pk: 1 }, ''); return; }
   if (Date.now() - lastBack < 2000) { history.back(); return; }
@@ -702,7 +726,7 @@ window.addEventListener('popstate', () => {
 });
 function onClosed(id) {
   if (id === 'shVeh') { pinEnd(); vEdit = null; drawVeh(); }
-  if (id === 'shCam') { camClose(); closeLbl(); drawShots(); renderFabs(); }
+  if (id === 'shCam') { if (CAM.pm) pmClose(true); camClose(); closeLbl(); drawShots(); renderFabs(); }
 }
 
 /* ===== 역할: v0.2.8부터 사진조사 하나뿐 ===== */
@@ -893,7 +917,7 @@ const LBL = [
 ];
 const lblShort = c => { const l = LBL.find(x => x.c === c); return l ? l.s || l.n : ''; };
 const lblName = c => (c === '' || c == null) ? '미지정' : ((LBL.find(x => x.c === c) || {}).n || c);
-const CAM = { sess: null, stream: null, track: null, torch: false, wake: null, lastTrk: 0, trkN: 0, excl: new Set(), sel: null, busy: false, bat: null };
+const CAM = { sess: null, stream: null, track: null, torch: false, wake: null, lastTrk: 0, trkN: 0, excl: new Set(), sel: null, busy: false, bat: null, pm: false };
 const PEND_WARN_N = 40, PEND_WARN_MS = 15 * 60000;
 S.sess = []; S.shots = [];
 let DEV_ID = '';
@@ -986,15 +1010,16 @@ async function camResume(s) {
   if (!stack.includes('shCam')) openSheet('shCam');
   await camOpen(); wakeOn(); renderCam();
 }
-async function camEnd() {
+async function camEnd(force) {
   const s = CAM.sess; if (!s) return;
   const p = pendingOf(s).length;
-  if (p && !(await ask('미지정 사진이 남았습니다', `미지정 ${p}대가 있습니다.\n[취소]를 눌러 지정하거나, 그대로 끝내고 사무실에서 지정할 수 있습니다.`, '그대로 끝내기', true))) return;
-  if (!p && !(await ask('조사 끝내기', `사진 ${sessShots(s.id).length}장. 지금 조사를 끝낼까요?\n(다시 [📷 조사 시작]을 누르면 이어서 찍을 수 있습니다)`, '끝내기'))) return;
+  if (p && !force) { pmOpen(); return; }   // v0.2.18: 미지정이 있으면 미지정만 모아 보여 줌
+  if (p && !(await ask('미지정 사진이 남았습니다', `미지정 ${p}대가 남은 채로 끝냅니다.\n사무실(데이터종합)에서 지정할 수 있습니다.`, '그대로 끝내기', true))) return;
+  if (!p && !force && !(await ask('조사 끝내기', `사진 ${sessShots(s.id).length}장. 지금 조사를 끝낼까요?\n(다시 [📷 조사 시작]을 누르면 이어서 찍을 수 있습니다)`, '끝내기'))) return;
   s.endAt = Date.now(); s.endLocal = nowLocal();
   evt('end', { photos: sessShots(s.id).length, pending: p });
   await safePut('sess', s);
-  CAM.sess = null; wakeOff(); closeSheet('shCam'); toast('조사를 끝냈습니다');
+  pmClose(true); CAM.sess = null; wakeOff(); closeSheet('shCam'); toast('조사를 끝냈습니다');
 }
 
 /* 카메라 */
@@ -1163,6 +1188,7 @@ function target() {
   const s = CAM.sess; if (!s) return null;
   const all = sessShots(s.id);
   if (CAM.sel) { const x = all.find(y => y.id === CAM.sel); if (x) return x; CAM.sel = null; }
+  if (CAM.pm) return all.filter(y => y.label === '').sort((p, q) => p.seq - q.seq)[0] || null;   // 미지정 모아보기: 고른 것 없으면 첫 미지정
   const last = all.sort((p, q) => q.seq - p.seq)[0];
   return last && last.label === '' ? last : null;
 }
@@ -1172,6 +1198,7 @@ async function labelPhoto(code) {
   const re = x.label !== '', g = (s.g || 0) + 1, s2 = { ...s, g }, x2 = { ...x, label: code, grp: g };
   if (!(await safeMany([['shot', x2], ['sess', s2]]))) return;
   Object.assign(x, x2); Object.assign(s, s2); CAM.sel = null;
+  if (CAM.pm) { const nx = pendingOf(s).sort((p, q) => p.seq - q.seq); const n2 = nx.find(y => y.seq > x.seq) || nx[0]; CAM.sel = n2 ? n2.id : null; }
   evt(re ? 'relabel' : 'label', { id: x.id, seq: x.seq, label: code, name: lblName(code) });
   vibe(code === '0' ? 20 : [20, 40, 20]);
   CAM.lastMsg = `#${x.seq} → ${lblName(code)}${re ? ' (변경)' : ''}`;
@@ -1194,8 +1221,10 @@ function renderCam() {
   const s = CAM.sess; if (!s) return;
   const all = sessShots(s.id).sort((p, q) => p.seq - q.seq), pend = all.filter(x => x.label === ''), tg = target();
   const old = pend.length && Date.now() - pend[0].t > PEND_WARN_MS, warn = pend.length >= 3 || old;
-  $('camLast').textContent = warn ? `⚠ 미지정 ${pend.length}장 — 썸네일을 눌러 지정` : (CAM.lastMsg || '');
+  $('camLast').textContent = warn ? `⚠ 미지정 ${pend.length}장 — 여기를 눌러 모아 지정` : (CAM.lastMsg || '');
   $('camLast').style.color = warn ? '#fbbf24' : '';
+  $('camLast').classList.toggle('lk', !!warn); $('camLast').onclick = warn ? pmOpen : null;
+  if (CAM.pm) pmRender(all, pend, tg);
   const bg = tg && tg.bigo || {};
   $('camTgt').innerHTML = (tg ? `<b>#${tg.seq}</b> ${tg.label === '' ? '유형을 고르세요' : '현재 ' + esc(lblName(tg.label)) + ' → 바꿀 유형'}` : '사진을 찍으면 여기서 유형을 고릅니다')
     + (tg ? `<span class="bgt"><button data-bg="sz" class="${bg.sz ? 'on sz' : ''}">🚸 스쿨존${bg.sz ? ' ✓' : ''}</button><button data-bg="yy" class="${bg.yy ? 'on yy' : ''}">⏱ 유예구간${bg.yy ? ' ✓' : ''}</button></span>` : '');
@@ -1209,6 +1238,44 @@ function renderCam() {
   st.scrollLeft = st.scrollWidth;
   $('camSess').textContent = `${s.band} ${s.roundNo}회차 · 사진 ${all.length}${pend.length ? ' · 미지정 ' + pend.length : ''}`;
   updCamHdr();
+}
+/* ===== 미지정 모아보기 (v0.2.18) =====
+   [조사 끝] 때 미지정이 있으면 이 화면: 미지정 사진만 크게 한 장씩 보여 주고, 아래 유형 버튼으로 바로 지정 → 다음 미지정으로 넘어감 */
+const PM = { id: null, url: null };
+function pmOpen() { if (!CAM.sess) return; CAM.pm = true; CAM.sel = null; $('shCam').classList.add('pm'); renderCam(); }
+function pmClose(quiet) {
+  CAM.pm = false; CAM.sel = null; $('shCam').classList.remove('pm');
+  if (PM.url) URL.revokeObjectURL(PM.url); PM.url = null; PM.id = null;
+  if (!quiet) renderCam();
+}
+async function pmImg(x) {   // 원본 사진을 크게 (불러오기 전·없으면 썸네일)
+  if (PM.id === x.id && PM.url) { const e = $('pmImg'); if (e) e.src = PM.url; return; }
+  PM.id = x.id;
+  try {
+    const im = await tx('shotimg', 'readonly', st => st.get(x.id));
+    if (PM.id !== x.id || !im || !im.blob) return;
+    if (PM.url) URL.revokeObjectURL(PM.url);
+    PM.url = URL.createObjectURL(im.blob); const e = $('pmImg'); if (e) e.src = PM.url;
+  } catch (e) {}
+}
+function pmRender(all, pend, tg) {
+  $('pmTitle').textContent = pend.length ? `미지정 ${pend.length}장 · 유형 지정` : '미지정을 모두 지정했습니다';
+  $('pmEnd').style.display = pend.length ? '' : 'none';
+  const big = $('pmBig'), list = $('pmList');
+  if (!pend.length || !tg) {
+    big.innerHTML = `<div class="pmdone">✅ 미지정 사진이 없습니다<br><button class="btn g" id="pmFin">조사 끝내기</button><button class="btn" id="pmCont">← 촬영 계속</button></div>`;
+    $('pmFin').onclick = () => camEnd(true); $('pmCont').onclick = () => pmClose();
+    list.innerHTML = ''; list.style.display = 'none'; return;
+  }
+  list.style.display = '';
+  const i = pend.findIndex(x => x.id === tg.id);
+  big.innerHTML = `<img id="pmImg" src="${tg.id === PM.id && PM.url ? PM.url : tg.thumb}"><div class="cap">#${tg.seq} · ${esc(tg.tl.slice(11, 16))}${tg.label === '' ? ' · 미지정' : ' · ' + esc(lblName(tg.label))}${i >= 0 ? ` · ${i + 1}/${pend.length}` : ''}</div>`
+    + (pend.length > 1 ? `<button class="nv l" data-nv="-1">‹</button><button class="nv r" data-nv="1">›</button>` : '');
+  pmImg(tg);
+  big.querySelectorAll('[data-nv]').forEach(b => b.onclick = () => { const k = i < 0 ? 0 : (i + +b.dataset.nv + pend.length) % pend.length; CAM.sel = pend[k].id; renderCam(); });
+  list.innerHTML = pend.map(x => `<div class="th ${tg.id === x.id ? 'tg' : ''}" data-id="${x.id}"><img src="${x.thumb}"><i>${x.seq}</i></div>`).join('');
+  list.querySelectorAll('.th').forEach(el => el.onclick = () => { CAM.sel = el.dataset.id; renderCam(); });
+  const cur = list.querySelector('.tg'); if (cur) cur.scrollIntoView({ inline: 'center', block: 'nearest' });
 }
 /* 저장공간: 사진은 갤러리가 아니라 이 앱(브라우저) 저장소에 쌓임. quota-usage = 이 앱이 더 쓸 수 있는 대략의 양 */
 const STO = { free: null, usage: null, at: 0, warned: false }, STO_MIN = 1024 ** 3;   // 1GB 미만이면 경고
@@ -1396,7 +1463,9 @@ function bindPhotoSet() {
   $('camV').onclick = () => { if (ZM.pinch || Date.now() - ZM.pinchAt < 450) return; shoot(); };   // 두 손가락 확대 직후의 터치는 촬영으로 보지 않음
   $('camUndoShot').onclick = undoShot;
   $('camTorch').onclick = torchToggle;
-  $('camEnd').onclick = camEnd;
+  $('camEnd').onclick = () => camEnd();
+  $('pmBack').onclick = () => pmClose();
+  $('pmEnd').onclick = () => camEnd(true);
   $('camMap').onclick = () => { closeSheet('shCam'); toast('지도 보기 중에도 궤적은 계속 기록됩니다. [📷 조사 계속]으로 돌아가세요', 3500); };
 })();
 

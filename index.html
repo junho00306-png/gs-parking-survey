@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1e3a8a">
-<title>주차실태 현장조사 v0.2.18 배포본 2026-12-02</title>
+<title>주차실태 현장조사 v0.2.19 배포본 2026-12-03</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
@@ -231,7 +231,7 @@ table.sum th{background:var(--g1);font-weight:700}
 <body>
 <div id="app">
   <div id="hdr">
-    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.18</span></div>
+    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.19</span></div>
     <span class="chip" id="gpsChip">GPS 대기</span>
   </div>
   <div id="bar">
@@ -326,6 +326,7 @@ table.sum th{background:var(--g1);font-weight:700}
 /* =========================================================
    주차장 수급 및 안전관리 실태조사 — 주차실태(수요) 사진조사 앱
    - 자료는 이 기기 브라우저(IndexedDB)에만 저장. 외부 전송 없음.
+   - v0.2.19: 야간조사 시작 기준을 20시 → 19시로 (회차 시간대 자동 선택·안내 문구). 주차시설조사 v45와 같음. 기록 시각은 실제 시각 그대로.
    - v0.2.18: [조사 끝]을 눌렀을 때 미지정 사진이 있으면 '미지정 모아보기' 화면 — 미지정만 크게 한 장씩 보며 바로 유형 지정(지정하면 다음 미지정으로). 촬영 중 '⚠ 미지정' 알림을 눌러도 열림.
    - v0.2.17: 두 손가락 확대·회전 중에도 그림(블록경계·스쿨존·유예구간·사진 점·내 위치)이 지도에 붙어 움직이게 — 주차시설조사 앱과 같은 설정(캔버스 그리기·확대 애니메이션 끔·움직이는 순간마다 다시 그림).
    - v0.2.16: 지도 회전 때 블록경계·스쿨존·유예구간도 같이 돌고 지도 위에 보이게. 내 위치를 따라가는 중에는 두 손가락 회전·확대가 화면 가운데(내 위치) 기준이라 점이 튀지 않음.
@@ -335,7 +336,7 @@ table.sum th{background:var(--g1);font-weight:700}
    - v0.2.11: 흔들림 적은 순간 촬영 — 셔터 뒤 최대 0.3초 동안 자이로로 폰 흔들림을 보고 가장 안정된 화면을 저장.
    - v0.2.8: 사진조사 전용. 주차시설·안전 조사는 별도 앱(광산구 주차시설조사), 직접입력 수요조사 화면은 뺌(예전 기록은 보관·내보내기 가능).
    ========================================================= */
-const APP = { name: 'pk-field', ver: '0.2.18', schema: 2 };
+const APP = { name: 'pk-field', ver: '0.2.19', schema: 2 };
 const SRC_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;   // 배포용 파일을 만들 때 쓰는 앱 원본
 /* 배포본 키 가림: 파일을 메모장으로 열었을 때 키가 그대로 보이지 않게 하는 정도(보안 장치 아님 — 지도 요청 주소에는 키가 실림) */
 function obf(t) { const s = Math.random().toString(36).slice(2, 10); const d = Array.from(t, (c, i) => c.charCodeAt(0) ^ s.charCodeAt(i % s.length)); return btoa(JSON.stringify({ s, d })); }
@@ -760,7 +761,7 @@ function renderFabs() {
 }
 
 /* ===== 회차 ===== */
-function bandOf(d = new Date()) { const h = d.getHours(); return h >= 7 && h < 20 ? '주간' : '야간'; }
+function bandOf(d = new Date()) { const h = d.getHours(); return h >= 7 && h < 19 ? '주간' : '야간'; }   // v0.2.19: 야간 시작 19시
 function roundLabel(r) { return r ? `${r.date.slice(5)} ${r.band} ${r.no}회차` : '회차 없음'; }
 function updRoundBtn() { const r = S.rounds.find(x => x.id === S.activeRound); $('roundBtn').textContent = r ? '🕒 ' + roundLabel(r) : '회차 없음'; }
 $('roundBtn').onclick = openRound;
@@ -768,7 +769,7 @@ function openRound() {
   const band = bandOf();
   const list = S.rounds.slice().sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   $('rBody').innerHTML = `
-    <div class="note">수요조사(주차이용실태)는 주간(07~20시)·야간(20~익일 07시)으로 구분합니다. 같은 시간대를 한 번에 돌며 기록하는 단위가 '회차'입니다.</div>
+    <div class="note">수요조사(주차이용실태)는 주간(07~19시)·야간(19~익일 07시)으로 구분합니다. 같은 시간대를 한 번에 돌며 기록하는 단위가 '회차'입니다.</div>
     <div class="card"><h4>새 회차 시작</h4>
       <div class="opts" id="rBand"><button data-b="주간" class="${band === '주간' ? 'on' : ''}">주간</button><button data-b="야간" class="${band === '야간' ? 'on' : ''}">야간</button></div>
       <div class="row"><span style="font-size:13px">조사일</span><input type="date" id="rDate" value="${todayLocal()}" style="padding:7px;border:1px solid var(--g2);border-radius:8px;font-size:14px"></div>

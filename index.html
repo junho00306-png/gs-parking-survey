@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1e3a8a">
-<title>주차실태 현장조사 v0.2.22 배포본 2026-12-09</title>
+<title>주차실태 현장조사 v0.2.23 배포본 2026-12-09</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
@@ -236,7 +236,7 @@ table.sum th{background:var(--g1);font-weight:700}
 <body>
 <div id="app">
   <div id="hdr">
-    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.22</span></div>
+    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.23</span></div>
     <span class="chip" id="gpsChip">GPS 대기</span>
   </div>
   <div id="bar">
@@ -331,6 +331,7 @@ table.sum th{background:var(--g1);font-weight:700}
 /* =========================================================
    주차장 수급 및 안전관리 실태조사 — 주차실태(수요) 사진조사 앱
    - 자료는 이 기기 브라우저(IndexedDB)에만 저장. 외부 전송 없음.
+   - v0.2.23: 야간 노출 시간 묶기(D) 뺌 — 걸으며 조명이 초마다 바뀌어 폰 자동 노출이 더 나음(지원 여부만 기록). 품질경고 기준을 판독 결과(12/08 1,391장)로 조정: 흔들림 = 구간 중앙값×0.45 미만 또는 선명도 4.5 미만, 어두움은 흔들림과 함께(밝기 25 미만)일 때만 덧붙임. 경고는 권고일 뿐 촬영은 그대로 계속 가능(문구 완화).
    - v0.2.22: 사용자 요청으로 v0.2.21의 ③ 야간 라이트 자동 켜기와 ⑤ 기울기(수평)·확대 안내를 뺌. 라이트는 [🔦 라이트] 단추로만. 기울기_deg 칸은 기록만 계속.
    - v0.2.21: 야간 번짐 줄이기(번호판 판독기와 협의) — ① 셔터 뒤 짧게(주간 0.3초·야간 0.5초) 연속 화면 중 안내틀 부분이 가장 선명한 화면을 저장 ② 저장한 사진이 이 구간 평소보다 많이 흐리거나 너무 어두우면 진동 2번 + [↺ 다시 찍기] 단추(누르면 그 사진 지우고 바로 다시 찍음) ③ 야간 회차는 라이트 자동 켜기(끌 수 있음) ④ 지원하는 폰은 야간에 노출 시간을 1/100초(어두우면 1/50초)로 묶음, 너무 어두우면 자동으로 원래대로 ⑤ 폰이 기울면 안내틀이 노랗게 + '수평' 안내, 3배 넘게 확대하면 안내 ⑥ photos.csv 끝에 칸 추가: 흔들림_dps·안정대기_ms·배율·라이트·선명도·밝기·노출_ms·품질경고·기울기_deg·후보화면수 (기존 칸·사진 크기·파일명 그대로).
    - v0.2.20: 라이트(🔦) 단추를 모든 폰에 항상 보이게. 갤럭시 등에서 카메라를 막 연 순간엔 라이트 지원이 안 보이다 늦게 잡히는 경우·라이트 없는 렌즈가 열린 경우를 처리 — 누르면 다시 확인하고, 안 되면 라이트 있는 뒤 카메라를 찾아 바꿔 엶(폰에 기억). 그래도 안 되면 이유 안내(카톡 안 브라우저 등). 카메라·라이트 상태를 events.csv에 남김.
@@ -344,7 +345,7 @@ table.sum th{background:var(--g1);font-weight:700}
    - v0.2.11: 흔들림 적은 순간 촬영 — 셔터 뒤 최대 0.3초 동안 자이로로 폰 흔들림을 보고 가장 안정된 화면을 저장.
    - v0.2.8: 사진조사 전용. 주차시설·안전 조사는 별도 앱(광산구 주차시설조사), 직접입력 수요조사 화면은 뺌(예전 기록은 보관·내보내기 가능).
    ========================================================= */
-const APP = { name: 'pk-field', ver: '0.2.22', schema: 2 };
+const APP = { name: 'pk-field', ver: '0.2.23', schema: 2 };
 const SRC_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;   // 배포용 파일을 만들 때 쓰는 앱 원본
 /* 배포본 키 가림: 파일을 메모장으로 열었을 때 키가 그대로 보이지 않게 하는 정도(보안 장치 아님 — 지도 요청 주소에는 키가 실림) */
 function obf(t) { const s = Math.random().toString(36).slice(2, 10); const d = Array.from(t, (c, i) => c.charCodeAt(0) ^ s.charCodeAt(i % s.length)); return btoa(JSON.stringify({ s, d })); }
@@ -1129,6 +1130,7 @@ async function expSetup() {
   let c = {}; try { c = t.getCapabilities ? t.getCapabilities() : {}; } catch (e) {}
   const et = c.exposureTime, sup = Array.isArray(c.exposureMode) && c.exposureMode.includes('manual') && et && et.max >= 1000;
   EXP.sup = !!sup;
+  return;   // v0.2.23: 노출 묶기 뺌 — 지원 여부(EXP.sup)만 기록, 폰 자동 노출 그대로
   if (!sup || !CAM.sess || CAM.sess.band !== '야간' || S.cfg.expCap === false) return;
   const v = $('camV');
   for (const u of [100, 200]) {
@@ -1275,12 +1277,12 @@ async function stbGrab(v, draw) {   // draw(): 지금 화면을 캔버스에 그
 }
 /* 품질 경고: 이 구간 최근 사진 선명도 중앙값의 45% 미만(8장 이상 쌓인 뒤) 또는 밝기 35 미만 → 다시 찍기 권함
    (폰마다 선명도 크기가 달라 구간 안 상대 비교. 판독 결과로 기준이 정해지면 고정값으로 바꿀 수 있음) */
-const QW = { REL: 0.45, MINN: 8, DARK: 35, MS: 12000 };
+const QW = { REL: 0.45, MINN: 8, FLOOR: 4.5, DARK: 25, MS: 12000 };
 function qWarn(sh) {
   if (sh.sharp == null) return '';
   const prev = sessShots(sh.sessId).filter(x => x.id !== sh.id && x.sharp != null && !x.qw).slice(-30).map(x => x.sharp).sort((a, b) => a - b);
-  const blur = prev.length >= QW.MINN && sh.sharp < prev[prev.length >> 1] * QW.REL, dark = sh.bright != null && sh.bright < QW.DARK;
-  return blur && dark ? '흔들림·어두움' : blur ? '흔들림' : dark ? '어두움' : '';
+  const blur = sh.sharp < QW.FLOOR || (prev.length >= QW.MINN && sh.sharp < prev[prev.length >> 1] * QW.REL), dark = sh.bright != null && sh.bright < QW.DARK;
+  return blur ? (dark ? '흔들림·어두움' : '흔들림') : '';   // v0.2.23: 어두움만으로는 경고 안 함(판독 결과와 무관)
 }
 function retakeUI() { const b = $('camRetake'); if (!b) return; const on = !!(CAM.retake && Date.now() < CAM.retake.until); b.classList.toggle('show', on); if (!on) CAM.retake = null; }
 async function retake() {
@@ -1326,7 +1328,7 @@ async function shoot() {
     if (!(await safeMany([['shotimg', { id, blob }], ['shot', sh], ['sess', s2]]))) return;
     const prev = target();
     Object.assign(s, s2); S.shots.push(sh); CAM.sel = null;
-    if (sh.qw) { CAM.retake = { id: sh.id, until: Date.now() + QW.MS }; retakeUI(); setTimeout(retakeUI, QW.MS + 50); vibe([90, 70, 90]); CAM.lastMsg = `⚠ #${sh.seq} ${sh.qw} — [↺ 다시 찍기]`; toast(`${sh.qw} — 다시 찍어 주세요 ([↺ 다시 찍기]는 이 사진을 지우고 바로 다시 찍음)`, 3000); evt('qwarn', { id: sh.id, qw: sh.qw, sharp: sh.sharp, bright: sh.bright }); }
+    if (sh.qw) { CAM.retake = { id: sh.id, until: Date.now() + QW.MS }; retakeUI(); setTimeout(retakeUI, QW.MS + 50); vibe([90, 70, 90]); CAM.lastMsg = `⚠ #${sh.seq} ${sh.qw} 의심 — 필요하면 [↺ 다시 찍기]`; toast(`${sh.qw} 의심 — 흐려 보이면 [↺ 다시 찍기], 괜찮으면 그대로 계속 찍으세요`, 3000); evt('qwarn', { id: sh.id, qw: sh.qw, sharp: sh.sharp, bright: sh.bright }); }
     else { if (CAM.retake) { CAM.retake = null; retakeUI(); } CAM.lastMsg = ''; if (prev && prev.label === '' && prev.id !== sh.id) toast(`앞 사진 #${prev.seq} 미지정 — 썸네일을 눌러 나중에 지정할 수 있습니다`, 2500); }
     renderCam();
     setTimeout(() => refinePos(sh), GF.win + 300);
@@ -1540,7 +1542,7 @@ async function exportSet(kind, key, how) {
   const evCsv = toCSV([['시각_ms', '시각', 'session_id', '종류', '내용'], ...ev.map(e => [e.t, lt(e.t), e.sessId, e.kind, e.info])]);
   const man = { app: APP.name, ver: APP.ver, kind: 'photo-survey', format: 1, exportedAt: nowLocal(), date, dates, scope: kind === 'all' ? '전체' : kind === 'day' ? '날짜' : '구간', surveyor: { sid: S.cfg.sid, name: S.cfg.name, tel: S.cfg.tel }, device: DEV_ID, blockSrc: BLK_SRC,
     counts: { sessions: ss.length, photos: shots.filter(x => !x.del).length, deleted: shots.filter(x => x.del).length, pending: shots.filter(x => !x.del && x.label === '').length, track: trk.length, events: ev.length },
-    labels: Object.fromEntries(LBL.map(l => [l.c, l.n])), rules: { labeling: '사진마다 유형 지정(건별)', side: '도로 한쪽 면만, 찍을 차를 진행방향 오른쪽에 두고 걷는다', schoolZone: 'v0.2.9부터 유형이 아니라 비고(비고_스쿨존). 예전 코드 7은 비고_스쿨존 Y로 내보냄', bigo: `사진 위치에서 단속지도 참고선까지 스쿨존 ${BIGO_M.sz}m·유예구간 ${BIGO_M.yy}m 이내면 자동 표시(비고_판정 자동), 조사원이 고치면 수동`, labelOrder: LBL.filter(l => !l.hide).map(l => l.n).join(' > '), capture: `v0.2.21: 셔터 뒤 주간 ${STB.MAX}ms·야간 ${STB.MAXN}ms 연속 화면 중 안내틀 부분 선명도 최고 화면 저장. 선명도=100×평균(가로차²+세로차²)/(밝기분산+25), 안내틀 폭1.3배×높이3배를 가로320px 흑백으로. 품질경고=구간 최근 선명도 중앙값의 ${QW.REL} 미만(${QW.MINN}장 이상) 또는 밝기 ${QW.DARK} 미만. 라이트는 수동, 지원 폰은 야간 노출 1/100초(어두우면 1/50초)`, gps: `v0.2.10: 정확도 ${GF.maxAcc}m 초과·초당 ${GF.spd}m 넘게 튄 값 제외, 셔터 앞뒤 ${GF.win / 1000}초 가중평균(위치보정), GPS 켠 뒤·다시 잡은 뒤 ${GF.warmMs / 1000}초 예열(예열중 Y). 궤적(track.csv)은 받은 그대로` } };
+    labels: Object.fromEntries(LBL.map(l => [l.c, l.n])), rules: { labeling: '사진마다 유형 지정(건별)', side: '도로 한쪽 면만, 찍을 차를 진행방향 오른쪽에 두고 걷는다', schoolZone: 'v0.2.9부터 유형이 아니라 비고(비고_스쿨존). 예전 코드 7은 비고_스쿨존 Y로 내보냄', bigo: `사진 위치에서 단속지도 참고선까지 스쿨존 ${BIGO_M.sz}m·유예구간 ${BIGO_M.yy}m 이내면 자동 표시(비고_판정 자동), 조사원이 고치면 수동`, labelOrder: LBL.filter(l => !l.hide).map(l => l.n).join(' > '), capture: `v0.2.21: 셔터 뒤 주간 ${STB.MAX}ms·야간 ${STB.MAXN}ms 연속 화면 중 안내틀 부분 선명도 최고 화면 저장. 선명도=100×평균(가로차²+세로차²)/(밝기분산+25), 안내틀 폭1.3배×높이3배를 가로320px 흑백으로. 품질경고(v0.2.23, 권고만·촬영 막지 않음)=선명도 ${QW.FLOOR} 미만 또는 구간 최근 선명도 중앙값의 ${QW.REL} 미만(${QW.MINN}장 이상), 이때 밝기 ${QW.DARK} 미만이면 흔들림·어두움. 라이트는 수동, 노출은 폰 자동(v0.2.23부터 묶지 않음, 노출_ms 빈칸)`, gps: `v0.2.10: 정확도 ${GF.maxAcc}m 초과·초당 ${GF.spd}m 넘게 튄 값 제외, 셔터 앞뒤 ${GF.win / 1000}초 가중평균(위치보정), GPS 켠 뒤·다시 잡은 뒤 ${GF.warmMs / 1000}초 예열(예열중 Y). 궤적(track.csv)은 받은 그대로` } };
   const entries = [{ name: 'manifest.json', data: JSON.stringify(man, null, 2) }, { name: 'sessions.csv', data: sessCsv }, { name: 'photos.csv', data: shotCsv }, { name: 'track.csv', data: trkCsv }, { name: 'events.csv', data: evCsv }];
   let miss = 0;
   for (const x of shots) { if (x.del) continue; const im = await tx('shotimg', 'readonly', st2 => st2.get(x.id)); if (!im || !im.blob) { miss++; continue; } entries.push({ name: x.file, data: im.blob, crc: x.crc }); }

@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1e3a8a">
-<title>주차실태 현장조사 v0.2.24 배포본 2026-12-09</title>
+<title>주차실태 현장조사 v0.2.25 배포본 2026-12-09</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
@@ -238,7 +238,7 @@ table.sum th{background:var(--g1);font-weight:700}
 <body>
 <div id="app">
   <div id="hdr">
-    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.24</span></div>
+    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.25</span></div>
     <span class="chip" id="gpsChip">GPS 대기</span>
   </div>
   <div id="bar">
@@ -334,6 +334,7 @@ table.sum th{background:var(--g1);font-weight:700}
 /* =========================================================
    주차장 수급 및 안전관리 실태조사 — 주차실태(수요) 사진조사 앱
    - 자료는 이 기기 브라우저(IndexedDB)에만 저장. 외부 전송 없음.
+   - v0.2.25: 진행 현황 지도를 지금 회차·오늘만이 아니라 조사 전체 기간으로(다른 조사원이 예전에 찍은 블록도 보임). 사무실 ZIP으로 시트 채움(parking-tools\progress-sheet\zip2sheet_silte.py).
    - v0.2.24: 진행 현황 공유(시설앱 v54~v59와 같은 구글 시트 웹 앱, app=silte → 주차실태진행 탭). 회차·블록마다 사진을 찍은 조사원·주간/야간·찍는 중/끝남·마지막 촬영 시각만 보냄(이름·연락처·사진·차량·장수 안 보냄). 상단 [👥] 켜기/끄기, 블록 칠(주간 아쿠아·야간 코랄, 찍는 중 빨간 점선), 블록 번호 옆 조사원 번호, 들어간 블록을 다른 조사원이 이미 찍었으면 알림.
    - v0.2.23: 야간 노출 시간 묶기(D) 뺌 — 걸으며 조명이 초마다 바뀌어 폰 자동 노출이 더 나음(지원 여부만 기록). 품질경고 기준을 판독 결과(12/08 1,391장)로 조정: 흔들림 = 구간 중앙값×0.45 미만 또는 선명도 4.5 미만, 어두움은 흔들림과 함께(밝기 25 미만)일 때만 덧붙임. 경고는 권고일 뿐 촬영은 그대로 계속 가능(문구 완화).
    - v0.2.22: 사용자 요청으로 v0.2.21의 ③ 야간 라이트 자동 켜기와 ⑤ 기울기(수평)·확대 안내를 뺌. 라이트는 [🔦 라이트] 단추로만. 기울기_deg 칸은 기록만 계속.
@@ -349,7 +350,7 @@ table.sum th{background:var(--g1);font-weight:700}
    - v0.2.11: 흔들림 적은 순간 촬영 — 셔터 뒤 최대 0.3초 동안 자이로로 폰 흔들림을 보고 가장 안정된 화면을 저장.
    - v0.2.8: 사진조사 전용. 주차시설·안전 조사는 별도 앱(광산구 주차시설조사), 직접입력 수요조사 화면은 뺌(예전 기록은 보관·내보내기 가능).
    ========================================================= */
-const APP = { name: 'pk-field', ver: '0.2.24', schema: 2 };
+const APP = { name: 'pk-field', ver: '0.2.25', schema: 2 };
 const SRC_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;   // 배포용 파일을 만들 때 쓰는 앱 원본
 /* 배포본 키 가림: 파일을 메모장으로 열었을 때 키가 그대로 보이지 않게 하는 정도(보안 장치 아님 — 지도 요청 주소에는 키가 실림) */
 function obf(t) { const s = Math.random().toString(36).slice(2, 10); const d = Array.from(t, (c, i) => c.charCodeAt(0) ^ s.charCodeAt(i % s.length)); return btoa(JSON.stringify({ s, d })); }
@@ -1971,10 +1972,7 @@ async function pgTick(pushOnly) {
   } catch (err) { PG.err = err && err.name === 'TypeError' ? '서버에 연결하지 못했습니다 (인터넷 확인)' : err && err.name === 'SyntaxError' ? '시트 응답이 올바르지 않습니다 (웹 앱 배포·권한 확인)' : String((err && err.message) || err); }
   finally { PG.busy = false; pgBtnUpd(); }
 }
-function pgScope() {   // 지금 보는 범위: 고른 회차, 없으면 오늘 전체
-  const r = S.rounds.find(x => x.id === S.activeRound);
-  return r ? `${r.date}|${r.band}|${r.no}|` : todayLocal() + '|';
-}
+function pgScope() { return ''; }   // v0.2.25: 조사 전체 기간 (주간은 아쿠아, 야간까지 한 블록은 코랄)
 function pgBlocks() {   // 블록별 {dd:주간 끝남, nd:야간 끝남, dr:찍는 중, sids}
   const sc = pgScope(), m = new Map(), me = String(S.cfg.sid || '나');
   const add = (k, sid, s, ns, t) => {
@@ -1982,7 +1980,7 @@ function pgBlocks() {   // 블록별 {dd:주간 끝남, nd:야간 끝남, dr:찍
     let o = m.get(b); if (!o) m.set(b, o = { dd: 0, nd: 0, dr: 0, sids: new Map() });
     if (s === 'done') o.dd++; if (ns === 'done') o.nd++; if (s === 'draft' || ns === 'draft') o.dr++;
     const st = s === 'done' || ns === 'done' ? '끝남' : '찍는 중', band = k.split('|')[1], prev = o.sids.get(sid);
-    if (!prev || t > prev.t) o.sids.set(sid, { st, band, t, no: k.split('|')[2] });
+    if (!prev || t > prev.t) o.sids.set(sid, { st, band, t, no: k.split('|')[2], d: k.slice(5, 10).replace('-', '/') });
   };
   const loc = pgLocal();
   for (const o of loc.values()) add(o.k, me, o.s, o.ns, o.t);
@@ -2011,7 +2009,7 @@ function pgEnter(id) {   // 들어간 블록을 이 회차에 다른 조사원�
   const o = (PG.bl || (PG.bl = pgBlocks())).get(String(id)); if (!o) return;
   const me = String(S.cfg.sid || '나'), ot = [...o.sids.entries()].filter(([s]) => s !== me);
   if (!ot.length) return;
-  toast(`👥 블록 ${id}: 이미 다른 조사원이 찍은 곳입니다 — ` + ot.map(([s, x]) => `${s} ${x.band} ${x.no}회차 ${x.st} (${pgT(x.t)})`).join(' / '), 4500);
+  toast(`👥 블록 ${id}: 다른 조사원이 찍은 적이 있는 곳입니다 — ` + ot.map(([s, x]) => `${s} ${x.d} ${x.band} ${x.no}회차 ${x.st}`).join(' / '), 4500);
 }
 function pgBtnUpd() {
   const b = $('pgBtn'); if (!b || !PG) return; b.classList.toggle('on', !!pgV);
@@ -2026,7 +2024,7 @@ function pgToggle() {
   pgV = !pgV; lsPut(K_PGV, pgV); pgRedraw();
   if (pgV) {
     PG.last = 0; pgTick(false);
-    toast(`진행 현황 표시 (${S.activeRound ? '지금 회차' : '오늘 전체'}): 아쿠아 = 주간 끝남 · 코랄 = 야간 끝남 · 빨간 점선 = 찍는 중 · 블록 번호 밑 = 찍은 조사원. [👥 나+다른 조사원] 끝난 블록 수` + (PG.err ? `\n⚠ ${PG.err}` : ''), 5000);
+    toast(`진행 현황 표시 (조사 전체 기간): 아쿠아 = 주간 끝남 · 코랄 = 야간 끝남 · 빨간 점선 = 찍는 중 · 블록 번호 밑 = 찍은 조사원. [👥 나+다른 조사원] 끝난 블록 수` + (PG.err ? `\n⚠ ${PG.err}` : ''), 5000);
   } else toast('진행 현황 표시를 껐습니다 (보내기는 계속합니다)');
 }
 async function loadAll() {

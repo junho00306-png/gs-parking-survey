@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1e3a8a">
-<title>주차실태 현장조사 v0.2.26 배포본 2026-12-09</title>
+<title>주차실태 현장조사 v0.2.27 배포본 2026-12-09</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
@@ -238,7 +238,7 @@ table.sum th{background:var(--g1);font-weight:700}
 <body>
 <div id="app">
   <div id="hdr">
-    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.26</span></div>
+    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.27</span></div>
     <span class="chip" id="gpsChip">GPS 대기</span>
   </div>
   <div id="bar">
@@ -334,6 +334,7 @@ table.sum th{background:var(--g1);font-weight:700}
 /* =========================================================
    주차장 수급 및 안전관리 실태조사 — 주차실태(수요) 사진조사 앱
    - 자료는 이 기기 브라우저(IndexedDB)에만 저장. 외부 전송 없음.
+   - v0.2.27: 진행 현황 주고받기를 시설앱 v63과 같게(사용자 결정 — 블록은 조사원별로 배정돼 겹치지 않음, 했는지 확인용). 1분마다 받기 없앰. 받기 = [👥] 켤 때·[👥] 창 열 때·앱 열 때(켜져 있으면). 조사 중에는 폰에 모아 두고 조사끝에 한꺼번에 보냄, 조사 밖에서는 화면 복귀·인터넷 재연결 때 보내기만. 받기는 since=마지막 now로 바뀐 줄만 받아 합침(옛 스크립트면 전체 교체). [👥] 창에서 직접 고친 것은 바로 보냄.
    - v0.2.26: 진행 현황 자동 판정(블록에서 사진 5장 이상 또는 경계 15m 안쪽으로 100m 이상 걸음 — 경계 도로 GPS 오차 거름). [👥] 창에서 내 블록마다 자동·조사완료·미조사 직접 수정, 사진 없는 블록 넣기(시트 종류 칸 수동). 관리자 노트북 화면에서 고친 것도 따라감.
    - v0.2.25: 진행 현황 지도를 지금 회차·오늘만이 아니라 조사 전체 기간으로(다른 조사원이 예전에 찍은 블록도 보임). 사무실 ZIP으로 시트 채움(parking-tools\progress-sheet\zip2sheet_silte.py).
    - v0.2.24: 진행 현황 공유(시설앱 v54~v59와 같은 구글 시트 웹 앱, app=silte → 주차실태진행 탭). 회차·블록마다 사진을 찍은 조사원·주간/야간·찍는 중/끝남·마지막 촬영 시각만 보냄(이름·연락처·사진·차량·장수 안 보냄). 상단 [👥] 켜기/끄기, 블록 칠(주간 아쿠아·야간 코랄, 찍는 중 빨간 점선), 블록 번호 옆 조사원 번호, 들어간 블록을 다른 조사원이 이미 찍었으면 알림.
@@ -351,7 +352,7 @@ table.sum th{background:var(--g1);font-weight:700}
    - v0.2.11: 흔들림 적은 순간 촬영 — 셔터 뒤 최대 0.3초 동안 자이로로 폰 흔들림을 보고 가장 안정된 화면을 저장.
    - v0.2.8: 사진조사 전용. 주차시설·안전 조사는 별도 앱(광산구 주차시설조사), 직접입력 수요조사 화면은 뺌(예전 기록은 보관·내보내기 가능).
    ========================================================= */
-const APP = { name: 'pk-field', ver: '0.2.26', schema: 2 };
+const APP = { name: 'pk-field', ver: '0.2.27', schema: 2 };
 const SRC_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;   // 배포용 파일을 만들 때 쓰는 앱 원본
 /* 배포본 키 가림: 파일을 메모장으로 열었을 때 키가 그대로 보이지 않게 하는 정도(보안 장치 아님 — 지도 요청 주소에는 키가 실림) */
 function obf(t) { const s = Math.random().toString(36).slice(2, 10); const d = Array.from(t, (c, i) => c.charCodeAt(0) ^ s.charCodeAt(i % s.length)); return btoa(JSON.stringify({ s, d })); }
@@ -1035,7 +1036,7 @@ async function camEnd(force) {
   s.endAt = Date.now(); s.endLocal = nowLocal();
   evt('end', { photos: sessShots(s.id).length, pending: p });
   await safePut('sess', s);
-  pmClose(true); TORCH.want = false; CAM.sess = null; wakeOff(); closeSheet('shCam'); toast('조사를 끝냈습니다'); pgScan();
+  pmClose(true); TORCH.want = false; CAM.sess = null; wakeOff(); closeSheet('shCam'); toast('조사를 끝냈습니다'); if (PG) pgScan().then(() => pgTick(true));   // v0.2.27: 조사끝에 한꺼번에 보냄
 }
 
 /* 카메라 */
@@ -1336,7 +1337,7 @@ async function shoot() {
     Object.assign(s, s2); S.shots.push(sh); CAM.sel = null;
     if (sh.qw) { CAM.retake = { id: sh.id, until: Date.now() + QW.MS }; retakeUI(); setTimeout(retakeUI, QW.MS + 50); vibe([90, 70, 90]); CAM.lastMsg = `⚠ #${sh.seq} ${sh.qw} 의심 — 필요하면 [↺ 다시 찍기]`; toast(`${sh.qw} 의심 — 흐려 보이면 [↺ 다시 찍기], 괜찮으면 그대로 계속 찍으세요`, 3000); evt('qwarn', { id: sh.id, qw: sh.qw, sharp: sh.sharp, bright: sh.bright }); }
     else { if (CAM.retake) { CAM.retake = null; retakeUI(); } CAM.lastMsg = ''; if (prev && prev.label === '' && prev.id !== sh.id) toast(`앞 사진 #${prev.seq} 미지정 — 썸네일을 눌러 나중에 지정할 수 있습니다`, 2500); }
-    renderCam(); pgScan();
+    renderCam();
     setTimeout(() => refinePos(sh), GF.win + 300);
   } catch (e) { console.error(e); toast('촬영 실패: ' + (e && e.message || e)); }
   finally { CAM.busy = false; }
@@ -1958,13 +1959,13 @@ function pgLocal() {   // 이 기기 자료(+내 직접 수정) → 키별 상�
 function pgInit() {
   if (PG) return;
   PG = { idx: new Map(), mine: new Map(), at: '', q: lsGet(K_PGQ, {}), sent: lsGet(K_PGS, {}), ov: lsGet(K_PGOV, {}), busy: false, err: '', pt: null, last: 0, ok: lsGet(K_PGOK, '') === pgUrl() };
-  const c = lsGet(K_PG, null); if (c && Array.isArray(c.rows)) pgSet(c.rows, c.at);
+  const c = lsGet(K_PG, null); if (c && Array.isArray(c.rows)) { pgSet(c.rows, ''); PG.at = c.at || ''; PG.sv = c.sv || ''; }
   $('pgBtn').style.display = ''; $('pgBtn').onclick = pgOpen; pgBtnUpd();
   pgScan(); pgRedraw();
-  setInterval(() => { pgScan(); pgTick(false); }, 60000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pgTick(false); });
-  window.addEventListener('online', () => pgTick(false));
-  setTimeout(() => pgTick(false), 1500);
+  // v0.2.27(시설앱 v63과 같음): 받기는 [👥] 켤 때·창 열 때·앱 열 때(켜져 있으면)만. 조사 밖에서 화면 복귀·인터넷 재연결 때는 보내기만
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !CAM.sess) pgScan().then(() => pgTick(true)); });
+  window.addEventListener('online', () => { if (!CAM.sess) pgTick(true); });
+  setTimeout(() => pgTick(!pgV), 1500);
 }
 let pgScanning = false;
 async function pgScan() {
@@ -1981,7 +1982,7 @@ async function pgScan() {
       if (PG.sent[o.k] === o.g || (PG.q[o.k] && PG.q[o.k].g === o.g)) continue;
       PG.q[o.k] = { k: o.k, b: o.b, s: o.s, ns: o.ns, t: o.t || nowLocal(), kd: o.kd, nm: o.nm, tmp: '', lat: '', lon: '', g: o.g }; ch = 1;
     }
-    if (ch) { lsPut(K_PGQ, PG.q); clearTimeout(PG.pt); PG.pt = setTimeout(() => pgTick(true), 4000); }
+    if (ch) { lsPut(K_PGQ, PG.q); if (!CAM.sess) { clearTimeout(PG.pt); PG.pt = setTimeout(() => pgTick(true), 4000); } }   // 조사 중에는 모아 두고 조사끝에 보냄
     pgRedraw();
   } finally { pgScanning = false; }
 }
@@ -2021,14 +2022,17 @@ async function pgTick(pushOnly) {
       for (const x of rows) { const cur = PG.q[x.k]; if (cur && cur.g === x.g) delete PG.q[x.k]; if (x.del) delete PG.sent[x.k]; else PG.sent[x.k] = x.g; }
       lsPut(K_PGQ, PG.q); lsPut(K_PGS, PG.sent);
       if (Object.keys(PG.q).length) { clearTimeout(PG.pt); PG.pt = setTimeout(() => pgTick(true), 1500); }
-      PG.last = 0;   // 보낸 뒤 바로 받아 와서 시트와 맞춤
     }
-    if (!pushOnly || Date.now() - PG.last > 20000) {
-      const u = pgUrl();
-      const j = await (await fetch(u + (u.includes('?') ? '&' : '?') + 'tok=' + encodeURIComponent(PG_TOK) + '&app=' + PG_APP + '&t=' + Date.now(), { cache: 'no-store' })).json();
+    if (!pushOnly) {   // v0.2.27: since=마지막 now → 바뀐 줄만 받아 (키|조사원)으로 합침. now가 없으면(옛 스크립트) 전체 교체
+      const u = pgUrl(), inc = !!(PG.sv && PG.rows && PG.rows.length);
+      const j = await (await fetch(u + (u.includes('?') ? '&' : '?') + 'tok=' + encodeURIComponent(PG_TOK) + '&app=' + PG_APP + (inc ? '&since=' + encodeURIComponent(PG.sv) : '') + '&t=' + Date.now(), { cache: 'no-store' })).json();
       if (!j || !j.ok) throw Error((j && j.err) || '받기 실패');
-      pgSet(Array.isArray(j.rows) ? j.rows : [], nowLocal()); PG.last = Date.now(); lsPut(K_PG, { at: PG.at, rows: PG.rows });
-      pgRedraw(); pgScan();
+      const got = Array.isArray(j.rows) ? j.rows : []; let rows = got;
+      if (inc && j.now) { const m = new Map(PG.rows.map(a => [a[0] + '|' + a[1], a])); for (const a of got) m.set(a[0] + '|' + a[1], a); rows = [...m.values()]; }
+      const chg = !inc || !j.now || got.length > 0;
+      PG.sv = j.now || ''; PG.last = Date.now();
+      if (chg) { pgSet(rows, nowLocal()); pgRedraw(); pgScan(); } else PG.at = nowLocal();
+      lsPut(K_PG, { at: PG.at, rows: PG.rows, sv: PG.sv });
     }
     PG.err = '';
   } catch (err) { PG.err = err && err.name === 'TypeError' ? '서버에 연결하지 못했습니다 (인터넷 확인)' : err && err.name === 'SyntaxError' ? '시트 응답이 올바르지 않습니다 (웹 앱 배포·권한 확인)' : String((err && err.message) || err); }

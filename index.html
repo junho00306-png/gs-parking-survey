@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1e3a8a">
-<title>주차실태 현장조사 v0.2.20 배포본 2026-12-09</title>
+<title>주차실태 현장조사 v0.2.21 배포본 2026-12-09</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
@@ -203,6 +203,11 @@ table.sum th{background:var(--g1);font-weight:700}
 .cbig{flex:1;border:0;border-radius:16px;font-size:20px;font-weight:800;padding:16px 0;line-height:1.1}
 .cbig small{display:block;font-size:12px;font-weight:700;margin-top:3px}
 @keyframes pl{50%{filter:brightness(1.3)}}
+/* v0.2.21 수평·다시 찍기 */
+.guide.tilt{border-color:#facc15}
+.guide.tilt::after{content:"폰을 수평으로";color:#facc15;font-weight:800}
+#camRetake{background:#b45309!important;border-color:#f59e0b!important;color:#fff!important;font-weight:800;display:none}
+#camRetake.show{display:inline-block}
 /* 미지정 모아보기 v0.2.18 */
 #camPend{position:absolute;inset:0;z-index:5;background:#0f172a;display:none;flex-direction:column}
 #shCam.pm #camPend{display:flex}
@@ -231,7 +236,7 @@ table.sum th{background:var(--g1);font-weight:700}
 <body>
 <div id="app">
   <div id="hdr">
-    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.20</span></div>
+    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.21</span></div>
     <span class="chip" id="gpsChip">GPS 대기</span>
   </div>
   <div id="bar">
@@ -310,7 +315,7 @@ table.sum th{background:var(--g1);font-weight:700}
     <div id="camPend"><div class="pmh"><b id="pmTitle"></b><button class="btn sm" id="pmBack">← 촬영</button><button class="btn sm d" id="pmEnd">그대로 끝내기</button></div><div id="pmBig"></div><div id="pmList"></div></div>
   </div>
   <div class="strip" id="camStrip"></div>
-  <div class="cbar"><button class="btn sm" id="camUndoShot">↶ 사진 취소</button><button class="btn sm" id="camTorch">🔦 라이트</button><span class="grow" id="camLast"></span></div>
+  <div class="cbar"><button class="btn sm" id="camUndoShot">↶ 사진 취소</button><button class="btn sm" id="camTorch">🔦 라이트</button><button class="btn sm" id="camRetake">↺ 다시 찍기</button><span class="grow" id="camLast"></span></div>
   <div id="camTgt"></div><div id="camLbl2"></div>
   <div class="cbot"><button id="cShot" class="cbig">● 촬영</button></div>
 </div>
@@ -326,6 +331,7 @@ table.sum th{background:var(--g1);font-weight:700}
 /* =========================================================
    주차장 수급 및 안전관리 실태조사 — 주차실태(수요) 사진조사 앱
    - 자료는 이 기기 브라우저(IndexedDB)에만 저장. 외부 전송 없음.
+   - v0.2.21: 야간 번짐 줄이기(번호판 판독기와 협의) — ① 셔터 뒤 짧게(주간 0.3초·야간 0.5초) 연속 화면 중 안내틀 부분이 가장 선명한 화면을 저장 ② 저장한 사진이 이 구간 평소보다 많이 흐리거나 너무 어두우면 진동 2번 + [↺ 다시 찍기] 단추(누르면 그 사진 지우고 바로 다시 찍음) ③ 야간 회차는 라이트 자동 켜기(끌 수 있음) ④ 지원하는 폰은 야간에 노출 시간을 1/100초(어두우면 1/50초)로 묶음, 너무 어두우면 자동으로 원래대로 ⑤ 폰이 기울면 안내틀이 노랗게 + '수평' 안내, 3배 넘게 확대하면 안내 ⑥ photos.csv 끝에 칸 추가: 흔들림_dps·안정대기_ms·배율·라이트·선명도·밝기·노출_ms·품질경고·기울기_deg·후보화면수 (기존 칸·사진 크기·파일명 그대로).
    - v0.2.20: 라이트(🔦) 단추를 모든 폰에 항상 보이게. 갤럭시 등에서 카메라를 막 연 순간엔 라이트 지원이 안 보이다 늦게 잡히는 경우·라이트 없는 렌즈가 열린 경우를 처리 — 누르면 다시 확인하고, 안 되면 라이트 있는 뒤 카메라를 찾아 바꿔 엶(폰에 기억). 그래도 안 되면 이유 안내(카톡 안 브라우저 등). 카메라·라이트 상태를 events.csv에 남김.
    - v0.2.19: 야간조사 시작 기준을 20시 → 19시로 (회차 시간대 자동 선택·안내 문구). 주차시설조사 v45와 같음. 기록 시각은 실제 시각 그대로.
    - v0.2.18: [조사 끝]을 눌렀을 때 미지정 사진이 있으면 '미지정 모아보기' 화면 — 미지정만 크게 한 장씩 보며 바로 유형 지정(지정하면 다음 미지정으로). 촬영 중 '⚠ 미지정' 알림을 눌러도 열림.
@@ -337,7 +343,7 @@ table.sum th{background:var(--g1);font-weight:700}
    - v0.2.11: 흔들림 적은 순간 촬영 — 셔터 뒤 최대 0.3초 동안 자이로로 폰 흔들림을 보고 가장 안정된 화면을 저장.
    - v0.2.8: 사진조사 전용. 주차시설·안전 조사는 별도 앱(광산구 주차시설조사), 직접입력 수요조사 화면은 뺌(예전 기록은 보관·내보내기 가능).
    ========================================================= */
-const APP = { name: 'pk-field', ver: '0.2.20', schema: 2 };
+const APP = { name: 'pk-field', ver: '0.2.21', schema: 2 };
 const SRC_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;   // 배포용 파일을 만들 때 쓰는 앱 원본
 /* 배포본 키 가림: 파일을 메모장으로 열었을 때 키가 그대로 보이지 않게 하는 정도(보안 장치 아님 — 지도 요청 주소에는 키가 실림) */
 function obf(t) { const s = Math.random().toString(36).slice(2, 10); const d = Array.from(t, (c, i) => c.charCodeAt(0) ^ s.charCodeAt(i % s.length)); return btoa(JSON.stringify({ s, d })); }
@@ -1068,12 +1074,13 @@ async function zoomTo(z, quiet) {
   if (ZM.hw) {
     if (ZM.busy) { ZM.want = z; return; }
     ZM.busy = true;
-    try { if (CAM.track) { await CAM.track.applyConstraints({ advanced: [CAM.torch ? { zoom: z, torch: true } : { zoom: z }] }); ZM.z = z; } }
+    try { if (CAM.track) { await CAM.track.applyConstraints({ advanced: [advNow({ zoom: z })] }); ZM.z = z; } }
     catch (e) { console.warn('zoom', e); }
     finally { ZM.busy = false; }
     if (ZM.want != null) { const w = ZM.want; ZM.want = null; if (Math.abs(w - ZM.z) > 1e-6) { zoomTo(w, quiet); return; } }
   } else { ZM.z = z; $('camV').style.transform = z > 1.001 ? `scale(${z})` : ''; }
   renderZoom(); if (!quiet) zoomShow();
+  if (!quiet && ZM.z / ZM.base > 3.01 && CAM.sess && ZM.warned !== CAM.sess.id) { ZM.warned = CAM.sess.id; toast('확대가 크면 흔들림도 그만큼 커집니다 — 번호판이 틀보다 크면 조금 줄이세요', 3500); }
   clearTimeout(ZM.saveT); ZM.saveT = setTimeout(() => { S.cfg.camZoom = { hw: ZM.hw, r: +(ZM.z / ZM.base).toFixed(2) }; kvSet('cfg', S.cfg).catch(() => {}); }, 600);
 }
 (() => {
@@ -1091,7 +1098,7 @@ function wakeOff() { try { CAM.wake && CAM.wake.release(); } catch (e) {} CAM.wa
    원인: 갤럭시 크롬 등은 카메라를 연 직후 getCapabilities()에 torch가 아직 안 들어 있다가 화면이 나오고 나서야 잡히는 경우가 있고,
    뒤 카메라가 여러 개인 폰은 라이트가 없는 렌즈(광각 등)가 열리기도 함. 전에는 연 순간 한 번만 보고 단추를 숨겼음.
    지금: 단추는 항상 보임. 누르면 ① 지금 카메라에 바로 켜 보고 ② 안 되면 라이트 있는 뒤 카메라를 찾아 바꿔 엶(폰에 기억) ③ 그래도 안 되면 이유 안내 */
-const TORCH = { ok: null, want: false, busy: false };   // ok: 지금 카메라 라이트 지원(null=모름)
+const TORCH = { ok: null, want: false, busy: false, auto: '' };   // ok: 지금 카메라 라이트 지원(null=모름)
 const UA = navigator.userAgent || '';
 const uaKind = () => /KAKAOTALK/i.test(UA) ? '카카오톡' : /NAVER\(inapp|NAVER/i.test(UA) ? '네이버앱' : /SamsungBrowser/i.test(UA) ? '삼성인터넷' : /Firefox|FxiOS/i.test(UA) ? '파이어폭스' : /CriOS/i.test(UA) ? '아이폰 크롬' : /iPhone|iPad/i.test(UA) ? '사파리' : /Chrome/i.test(UA) ? '크롬' : '기타';
 async function camGet(dev) {
@@ -1107,11 +1114,34 @@ function torchUI() { const b = $('camTorch'); if (!b) return; b.classList.toggle
 async function torchSet(on) {   // 지금 카메라에 켜기/끄기. 성공하면 true
   const t = CAM.track; if (!t) return false;
   try {
-    await t.applyConstraints({ advanced: [{ torch: on }] });
+    await t.applyConstraints({ advanced: [advNow({ torch: on })] });
     let st = {}; try { st = t.getSettings ? t.getSettings() : {}; } catch (e) {}
     if (on && st.torch === false) return false;
     CAM.torch = on; torchUI(); return true;
   } catch (e) { return false; }
+}
+/* 야간 노출 시간 묶기 v0.2.21: 지원 폰(안드로이드 크롬 등 exposureMode manual + exposureTime)만. 단위 100µs → 100 = 1/100초
+   밝기(안내틀 부분 평균)가 45 미만이면 1/50초로, 그래도 어두우면 원래(자동)로 되돌림 */
+const EXP = { ms: 0, sup: null };
+function advNow(extra) { const a = {}; if (CAM.torch) a.torch = true; if (EXP.adv) Object.assign(a, EXP.adv); return Object.assign(a, extra || {}); }
+async function expSetup() {
+  const t = CAM.track; EXP.ms = 0; EXP.adv = null;
+  let c = {}; try { c = t.getCapabilities ? t.getCapabilities() : {}; } catch (e) {}
+  const et = c.exposureTime, sup = Array.isArray(c.exposureMode) && c.exposureMode.includes('manual') && et && et.max >= 1000;
+  EXP.sup = !!sup;
+  if (!sup || !CAM.sess || CAM.sess.band !== '야간' || S.cfg.expCap === false) return;
+  const v = $('camV');
+  for (const u of [100, 200]) {
+    if (CAM.track !== t) return;
+    const val = Math.max(et.min || 0, Math.min(et.max, u)), adv = { exposureMode: 'manual', exposureTime: val };
+    if (c.iso && c.iso.max) adv.iso = Math.max(c.iso.min || 0, Math.min(c.iso.max, 3200));
+    try { await t.applyConstraints({ advanced: [Object.assign({}, CAM.torch ? { torch: true } : {}, adv)] }); } catch (e) { break; }
+    await new Promise(r => setTimeout(r, 700));
+    const q = qScore(v);
+    if (q && q.bright >= 45) { EXP.adv = adv; EXP.ms = val / 10; evt('exp', { ms: EXP.ms, iso: adv.iso || '', bright: q.bright }); return; }
+  }
+  try { await t.applyConstraints({ advanced: [Object.assign({}, CAM.torch ? { torch: true } : {}, { exposureMode: 'continuous' })] }); } catch (e) {}
+  evt('exp', { ms: 0, note: '어두워서 자동 노출 유지' });
 }
 async function torchProbe() {   // 화면이 나온 뒤 다시 확인 (늦게 잡히는 폰), 라이트를 켜 둔 채 카메라가 다시 열렸으면 다시 켬
   const t0 = CAM.track;
@@ -1123,9 +1153,13 @@ async function torchProbe() {   // 화면이 나온 뒤 다시 확인 (늦게 �
   if (CAM.track !== t0) return;
   if (TORCH.ok !== true) TORCH.ok = null;
   let lb = ''; try { lb = t0.label || ''; } catch (e) {}
-  evt('cam', { label: lb.slice(0, 60), torch: TORCH.ok === true, browser: uaKind(), dev: S.cfg.camDev ? 'saved' : 'auto' });
-  if (TORCH.want) torchSet(true);
+  const night = CAM.sess && CAM.sess.band === '야간';
+  if (night && TORCH.auto !== CAM.sess.id) { TORCH.auto = CAM.sess.id; if (S.cfg.nightTorch !== false) TORCH.want = true; }   // v0.2.21: 야간 구간은 라이트 자동 켜기(구간마다 한 번)
+  let lit = false; if (TORCH.want) { lit = await torchSet(true); if (!lit && night) toast('야간: 라이트가 안 켜졌습니다 — [🔦 라이트]를 눌러 보세요', 3500); }
   torchUI();
+  if (CAM.track === t0) await expSetup();
+  let ec = {}; try { ec = t0.getCapabilities ? t0.getCapabilities() : {}; } catch (e) {}
+  evt('cam', { label: lb.slice(0, 60), torch: TORCH.ok === true, lit, browser: uaKind(), dev: S.cfg.camDev ? 'saved' : 'auto', expSup: EXP.sup, expMode: (ec.exposureMode || []).join('/'), expT: ec.exposureTime ? `${ec.exposureTime.min}~${ec.exposureTime.max}` : '', iso: ec.iso ? `${ec.iso.min}~${ec.iso.max}` : '', expMs: EXP.ms });
 }
 async function torchFind() {   // 라이트 있는 뒤 카메라 찾기 → 찾으면 그 카메라로 바꿔 엶
   let devs = []; try { devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (e) {}
@@ -1182,8 +1216,10 @@ document.addEventListener('visibilitychange', () => {
    확대할수록 같은 흔들림도 사진에서 커지므로 '충분히 안정' 기준을 배율만큼 엄격하게 함
    자이로는 카메라가 열려 있을 때만 받음(배터리 영향 거의 없음). 자이로가 없거나 권한을 안 주면 예전처럼 누른 순간 저장
    아이폰은 첫 셔터 때 동작 센서 권한을 묻고, 허용하면 다음 사진부터 적용 */
-const STB = { on: false, w: 0, t: 0, asked: false, MAX: 300, OK: 3 };   // w: 최근 회전 속도(°/초, 약 30ms 평활), t: 마지막 센서 값 시각
+const STB = { on: false, w: 0, t: 0, asked: false, MAX: 300, MAXN: 500, OK: 3, roll: null, tiltOn: false };   // MAXN: 야간 연속 화면 시간(ms) v0.2.21   // w: 최근 회전 속도(°/초, 약 30ms 평활), t: 마지막 센서 값 시각
 function stbMotion(e) {
+  const gv = e.accelerationIncludingGravity;
+  if (gv && gv.x != null && gv.y != null) { const ax = gv.x, ay = gv.y; if (Math.hypot(ax, ay) > 4) { const deg = Math.atan2(ax, Math.abs(ay)) * 180 / Math.PI; STB.roll = STB.roll == null ? deg : STB.roll * 0.8 + deg * 0.2; } else STB.roll = null; tiltUI(); }
   const r = e.rotationRate; if (!r || r.alpha == null) return;
   const w = Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0), now = performance.now();
   STB.w = now - STB.t < 200 ? STB.w * 0.5 + w * 0.5 : w; STB.t = now;
@@ -1196,18 +1232,68 @@ function stbAsk() {   // 아이폰: 사용자가 누른 순간에만 권한을 �
   STB.asked = true; DeviceMotionEvent.requestPermission().then(r => { if (r === 'granted' && CAM.stream) stbListen(); }).catch(() => {});
 }
 const stbFrame = (v, max) => new Promise(res => { const to = setTimeout(res, Math.max(0, Math.min(100, max))); const go = () => { clearTimeout(to); res(); }; v.requestVideoFrameCallback ? v.requestVideoFrameCallback(go) : requestAnimationFrame(go); });
-async function stbGrab(v, draw) {   // draw(): 지금 화면을 캔버스에 그림. 반환: 저장한 순간의 회전 속도(°/초)와 누른 뒤 걸린 시간(ms)
-  const t0 = performance.now();
-  if (!STB.on || t0 - STB.t > 250) { draw(); return { w: null, ms: 0 }; }
-  const ok = STB.OK / Math.max(1, ZM.z / ZM.base);
-  let best = Infinity, bt = t0;
+/* ----- 가장 선명한 화면 고르기 v0.2.21 (번호판 판독기와 협의) -----
+   셔터 뒤 주간 0.3초·야간 0.5초 동안 화면마다 안내틀 부분(틀 폭 1.3배 × 틀 높이 3배)을 가로 320px 흑백으로 줄여 선명도를 잼.
+   선명도 = 100 × 평균(가로차² + 세로차²) / (밝기 분산 + 25)  — 번짐이 크면 낮아짐. 밝기 = 같은 부분 평균(0~255)
+   가장 선명한 화면을 저장. 자이로(회전)는 주간에 '충분히 안정 + 3장 이상'이면 일찍 끝내는 데만 씀 */
+const QS = { c: null, x: null };
+function qCrop(v) {   // 화면에 보이는 안내틀 주변 → 동영상 좌표
+  const vw = v.videoWidth, vh = v.videoHeight, ew = v.clientWidth || vw, eh = v.clientHeight || vh;
+  const dz = ZM.hw ? 1 : Math.max(1, ZM.z), k = Math.max(ew / vw, eh / vh) * dz;   // object-fit:cover + 화면 확대
+  const gw = ew * 0.52, gh = gw / 4.7, w = Math.min(vw, gw * 1.3 / k), h = Math.min(vh, gh * 3 / k);
+  return { x: (vw - w) / 2, y: (vh - h) / 2, w, h };
+}
+function qScore(v) {
+  try {
+    const r = qCrop(v); if (!r.w || !r.h) return null;
+    const W = 320, H = Math.max(24, Math.min(240, Math.round(W * r.h / r.w)));
+    if (!QS.c) { QS.c = document.createElement('canvas'); QS.x = QS.c.getContext('2d', { willReadFrequently: true }); }
+    if (QS.c.width !== W || QS.c.height !== H) { QS.c.width = W; QS.c.height = H; }
+    QS.x.drawImage(v, r.x, r.y, r.w, r.h, 0, 0, W, H);
+    const d = QS.x.getImageData(0, 0, W, H).data, n = W * H, g = new Float32Array(n);
+    let sum = 0, sq = 0;
+    for (let i = 0, j = 0; i < n; i++, j += 4) { const y = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2]; g[i] = y; sum += y; sq += y * y; }
+    const m = sum / n, va = Math.max(0, sq / n - m * m);
+    let e = 0, c = 0;
+    for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) { const i = y * W + x, a = g[i + 1] - g[i], b = g[i + W] - g[i]; e += a * a + b * b; c++; }
+    return { sharp: +(100 * (e / c) / (va + 25)).toFixed(1), bright: Math.round(m) };
+  } catch (e) { return null; }
+}
+async function stbGrab(v, draw) {   // draw(): 지금 화면을 캔버스에 그림. 반환: 회전 속도(°/초)·걸린 시간(ms)·선명도·밝기·후보 수
+  const t0 = performance.now(), night = CAM.sess && CAM.sess.band === '야간', MAX = night ? STB.MAXN : STB.MAX;
+  const gyro = STB.on && t0 - STB.t <= 250, ok = STB.OK / Math.max(1, ZM.z / ZM.base);
+  let best = null, n = 0;
   for (;;) {
-    const w = STB.w, now = performance.now();
-    if (w < best) { best = w; bt = now; draw(); }
-    if (best <= ok || now - t0 >= STB.MAX) break;
-    await stbFrame(v, t0 + STB.MAX - performance.now());
+    const now = performance.now(), q = qScore(v), w = gyro ? STB.w : null; n++;
+    const better = !best || (q && best.q ? q.sharp > best.q.sharp : (w != null && best.w != null ? w < best.w : false));
+    if (better) { best = { q, w, t: now }; draw(); }
+    if (!q && !gyro) break;   // 잴 수 없으면 예전처럼 누른 순간
+    if (now - t0 >= MAX) break;
+    if (!night && n >= 3 && gyro && best.w != null && best.w <= ok) break;
+    await stbFrame(v, t0 + MAX - performance.now());
   }
-  return { w: best, ms: Math.round(bt - t0) };
+  return { w: best.w, ms: Math.round(best.t - t0), sharp: best.q ? best.q.sharp : null, bright: best.q ? best.q.bright : null, n };
+}
+/* 품질 경고: 이 구간 최근 사진 선명도 중앙값의 45% 미만(8장 이상 쌓인 뒤) 또는 밝기 35 미만 → 다시 찍기 권함
+   (폰마다 선명도 크기가 달라 구간 안 상대 비교. 판독 결과로 기준이 정해지면 고정값으로 바꿀 수 있음) */
+const QW = { REL: 0.45, MINN: 8, DARK: 35, MS: 12000 };
+function qWarn(sh) {
+  if (sh.sharp == null) return '';
+  const prev = sessShots(sh.sessId).filter(x => x.id !== sh.id && x.sharp != null && !x.qw).slice(-30).map(x => x.sharp).sort((a, b) => a - b);
+  const blur = prev.length >= QW.MINN && sh.sharp < prev[prev.length >> 1] * QW.REL, dark = sh.bright != null && sh.bright < QW.DARK;
+  return blur && dark ? '흔들림·어두움' : blur ? '흔들림' : dark ? '어두움' : '';
+}
+function retakeUI() { const b = $('camRetake'); if (!b) return; const on = !!(CAM.retake && Date.now() < CAM.retake.until); b.classList.toggle('show', on); if (!on) CAM.retake = null; }
+async function retake() {
+  const r = CAM.retake; CAM.retake = null; retakeUI(); if (!r || !CAM.sess) return;
+  const x = S.shots.find(y => y.id === r.id);
+  if (x && !x.del) { x.del = true; x.retaken = 1; CAM.excl.delete(x.id); if (CAM.sel === x.id) CAM.sel = null; await safeMany([['shot', x]]); try { await dbDel('shotimg', x.id); } catch (e) {} evt('retake', { id: x.id, qw: x.qw || '' }); }
+  shoot();
+}
+function tiltUI() {
+  const g = document.querySelector('#shCam .guide'); if (!g) return;
+  const r = STB.roll, on = r != null && (STB.tiltOn ? Math.abs(r) > 5 : Math.abs(r) > 8);   // 8° 넘으면 켜고 5° 아래로 오면 끔
+  if (on !== STB.tiltOn) { STB.tiltOn = on; g.classList.toggle('tilt', on); }
 }
 
 /* 촬영 */
@@ -1233,12 +1319,15 @@ async function shoot() {
     const sh = { id, sessId: s.id, seq, t, tl: nowLocal(new Date(t)), lat: g ? +g.lat.toFixed(7) : null, lng: g ? +g.lng.toFixed(7) : null, acc: g ? g.acc : null, gAge: g ? t - g.t : null,
       label: '', grp: null, ex: false, del: false, file: `photos/${id}.jpg`, bytes: blob.size, crc, w: c.width, h: c.height, thumb, zoom: +(ZM.z / ZM.base).toFixed(1),
       bigo: g ? BIGO.tag(g.lat, g.lng) : null, bigoSrc: g ? '자동' : '', posM: g ? g.m : '', warm: GW.ready ? 0 : 1,
-      shake: st.w == null ? null : +st.w.toFixed(1), shakeWait: st.ms };   // 저장 순간 회전 속도(°/초, 자이로 없으면 null)·셔터 뒤 기다린 시간(ms)
+      shake: st.w == null ? null : +st.w.toFixed(1), shakeWait: st.ms,
+      torch: CAM.torch ? 1 : 0, sharp: st.sharp, bright: st.bright, expMs: EXP.ms || null, roll: STB.roll == null ? null : Math.round(STB.roll), nCand: st.n };   // v0.2.21
+    sh.qw = qWarn(sh);   // 저장 순간 회전 속도(°/초, 자이로 없으면 null)·셔터 뒤 기다린 시간(ms)
     const s2 = { ...s, n: seq };
     if (!(await safeMany([['shotimg', { id, blob }], ['shot', sh], ['sess', s2]]))) return;
     const prev = target();
     Object.assign(s, s2); S.shots.push(sh); CAM.sel = null;
-    if (prev && prev.label === '' && prev.id !== sh.id) toast(`앞 사진 #${prev.seq} 미지정 — 썸네일을 눌러 나중에 지정할 수 있습니다`, 2500);
+    if (sh.qw) { CAM.retake = { id: sh.id, until: Date.now() + QW.MS }; retakeUI(); setTimeout(retakeUI, QW.MS + 50); vibe([90, 70, 90]); CAM.lastMsg = `⚠ #${sh.seq} ${sh.qw} — [↺ 다시 찍기]`; toast(`${sh.qw} — 다시 찍어 주세요 ([↺ 다시 찍기]는 이 사진을 지우고 바로 다시 찍음)`, 3000); evt('qwarn', { id: sh.id, qw: sh.qw, sharp: sh.sharp, bright: sh.bright }); }
+    else { if (CAM.retake) { CAM.retake = null; retakeUI(); } CAM.lastMsg = ''; if (prev && prev.label === '' && prev.id !== sh.id) toast(`앞 사진 #${prev.seq} 미지정 — 썸네일을 눌러 나중에 지정할 수 있습니다`, 2500); }
     renderCam();
     setTimeout(() => refinePos(sh), GF.win + 300);
   } catch (e) { console.error(e); toast('촬영 실패: ' + (e && e.message || e)); }
@@ -1443,14 +1532,15 @@ async function exportSet(kind, key, how) {
   const lt = ms => nowLocal(new Date(ms));
   const sessCsv = toCSV([['session_id', '조사원번호', '조사원', '조사일', '회차', '시간대', '회차번호', '시작', '끝', '시작블록(참고)', '사진수', '삭제사진', '미지정', '궤적점수', '기기'],
     ...ss.map(s => { const a = shots.filter(x => x.sessId === s.id); return [s.id, s.sid, s.surveyor, s.date, `${s.roundDate} ${s.band} ${s.roundNo}회차`, s.band, s.roundNo, s.startLocal, s.endLocal || '(진행중)', s.startBlock, a.filter(x => !x.del).length, a.filter(x => x.del).length, a.filter(x => !x.del && x.label === '').length, trk.filter(p => p.sessId === s.id).length, s.dev]; })]);
-  const shotCsv = toCSV([['photo_id', 'session_id', '순번', '촬영시각', '촬영시각_ms', '위도', '경도', 'GPS정확도m', 'GPS경과ms', '위치보정', '예열중', '지정코드', '지정', '지정묶음', '예외지정', '삭제', '파일명', '가로px', '세로px', '바이트', '비고_스쿨존', '비고_스쿨존명', '비고_정책유예', '비고_유예구간명', '비고_유예허용', '비고_판정', '비고'],
+  const shotCsv = toCSV([['photo_id', 'session_id', '순번', '촬영시각', '촬영시각_ms', '위도', '경도', 'GPS정확도m', 'GPS경과ms', '위치보정', '예열중', '지정코드', '지정', '지정묶음', '예외지정', '삭제', '파일명', '가로px', '세로px', '바이트', '비고_스쿨존', '비고_스쿨존명', '비고_정책유예', '비고_유예구간명', '비고_유예허용', '비고_판정', '비고', '흔들림_dps', '안정대기_ms', '배율', '라이트', '선명도', '밝기', '노출_ms', '품질경고', '기울기_deg', '후보화면수'],
     ...shots.map(x => [x.id, x.sessId, x.seq, x.tl, x.t, x.lat ?? '', x.lng ?? '', x.acc ?? '', x.gAge ?? '', x.posM || '', x.warm ? 'Y' : '', x.label, lblName(x.label), x.grp ?? '', x.ex ? 1 : 0, x.del ? 1 : 0, x.del ? '' : x.file, x.w, x.h, x.bytes,
-      ...(b => [b.sz ? 'Y' : 'N', b.szN || '', b.yy || '', b.yyN || '', b.yyT || '', x.bigoSrc || (x.bigo ? '자동' : x.label === '7' ? '현장지정(코드7)' : 'GPS없음'), BIGO.text(b)])(x.bigo || (x.label === '7' ? { sz: true } : {}))])]);
+      ...(b => [b.sz ? 'Y' : 'N', b.szN || '', b.yy || '', b.yyN || '', b.yyT || '', x.bigoSrc || (x.bigo ? '자동' : x.label === '7' ? '현장지정(코드7)' : 'GPS없음'), BIGO.text(b)])(x.bigo || (x.label === '7' ? { sz: true } : {})),
+      x.shake ?? '', x.shakeWait ?? '', x.zoom ?? '', x.torch == null ? '' : x.torch ? 'Y' : 'N', x.sharp ?? '', x.bright ?? '', x.expMs ?? '', x.qw || '', x.roll ?? '', x.nCand ?? ''])]);
   const trkCsv = toCSV([['session_id', '시각_ms', '시각', '위도', '경도', '정확도m', '속도mps', '진행방향deg'], ...trk.map(p => [p.sessId, p.t, lt(p.t), p.lat, p.lng, p.acc, p.spd ?? '', p.hdg ?? ''])]);
   const evCsv = toCSV([['시각_ms', '시각', 'session_id', '종류', '내용'], ...ev.map(e => [e.t, lt(e.t), e.sessId, e.kind, e.info])]);
   const man = { app: APP.name, ver: APP.ver, kind: 'photo-survey', format: 1, exportedAt: nowLocal(), date, dates, scope: kind === 'all' ? '전체' : kind === 'day' ? '날짜' : '구간', surveyor: { sid: S.cfg.sid, name: S.cfg.name, tel: S.cfg.tel }, device: DEV_ID, blockSrc: BLK_SRC,
     counts: { sessions: ss.length, photos: shots.filter(x => !x.del).length, deleted: shots.filter(x => x.del).length, pending: shots.filter(x => !x.del && x.label === '').length, track: trk.length, events: ev.length },
-    labels: Object.fromEntries(LBL.map(l => [l.c, l.n])), rules: { labeling: '사진마다 유형 지정(건별)', side: '도로 한쪽 면만, 찍을 차를 진행방향 오른쪽에 두고 걷는다', schoolZone: 'v0.2.9부터 유형이 아니라 비고(비고_스쿨존). 예전 코드 7은 비고_스쿨존 Y로 내보냄', bigo: `사진 위치에서 단속지도 참고선까지 스쿨존 ${BIGO_M.sz}m·유예구간 ${BIGO_M.yy}m 이내면 자동 표시(비고_판정 자동), 조사원이 고치면 수동`, labelOrder: LBL.filter(l => !l.hide).map(l => l.n).join(' > '), gps: `v0.2.10: 정확도 ${GF.maxAcc}m 초과·초당 ${GF.spd}m 넘게 튄 값 제외, 셔터 앞뒤 ${GF.win / 1000}초 가중평균(위치보정), GPS 켠 뒤·다시 잡은 뒤 ${GF.warmMs / 1000}초 예열(예열중 Y). 궤적(track.csv)은 받은 그대로` } };
+    labels: Object.fromEntries(LBL.map(l => [l.c, l.n])), rules: { labeling: '사진마다 유형 지정(건별)', side: '도로 한쪽 면만, 찍을 차를 진행방향 오른쪽에 두고 걷는다', schoolZone: 'v0.2.9부터 유형이 아니라 비고(비고_스쿨존). 예전 코드 7은 비고_스쿨존 Y로 내보냄', bigo: `사진 위치에서 단속지도 참고선까지 스쿨존 ${BIGO_M.sz}m·유예구간 ${BIGO_M.yy}m 이내면 자동 표시(비고_판정 자동), 조사원이 고치면 수동`, labelOrder: LBL.filter(l => !l.hide).map(l => l.n).join(' > '), capture: `v0.2.21: 셔터 뒤 주간 ${STB.MAX}ms·야간 ${STB.MAXN}ms 연속 화면 중 안내틀 부분 선명도 최고 화면 저장. 선명도=100×평균(가로차²+세로차²)/(밝기분산+25), 안내틀 폭1.3배×높이3배를 가로320px 흑백으로. 품질경고=구간 최근 선명도 중앙값의 ${QW.REL} 미만(${QW.MINN}장 이상) 또는 밝기 ${QW.DARK} 미만. 야간 라이트 자동, 지원 폰은 야간 노출 1/100초(어두우면 1/50초)`, gps: `v0.2.10: 정확도 ${GF.maxAcc}m 초과·초당 ${GF.spd}m 넘게 튄 값 제외, 셔터 앞뒤 ${GF.win / 1000}초 가중평균(위치보정), GPS 켠 뒤·다시 잡은 뒤 ${GF.warmMs / 1000}초 예열(예열중 Y). 궤적(track.csv)은 받은 그대로` } };
   const entries = [{ name: 'manifest.json', data: JSON.stringify(man, null, 2) }, { name: 'sessions.csv', data: sessCsv }, { name: 'photos.csv', data: shotCsv }, { name: 'track.csv', data: trkCsv }, { name: 'events.csv', data: evCsv }];
   let miss = 0;
   for (const x of shots) { if (x.del) continue; const im = await tx('shotimg', 'readonly', st2 => st2.get(x.id)); if (!im || !im.blob) { miss++; continue; } entries.push({ name: x.file, data: im.blob, crc: x.crc }); }
@@ -1544,6 +1634,7 @@ function bindPhotoSet() {
   $('camV').onclick = () => { if (ZM.pinch || Date.now() - ZM.pinchAt < 450) return; shoot(); };   // 두 손가락 확대 직후의 터치는 촬영으로 보지 않음
   $('camUndoShot').onclick = undoShot;
   $('camTorch').onclick = torchToggle;
+  $('camRetake').onclick = retake;
   $('camEnd').onclick = () => camEnd();
   $('pmBack').onclick = () => pmClose();
   $('pmEnd').onclick = () => camEnd(true);

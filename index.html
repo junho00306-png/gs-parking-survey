@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1e3a8a">
-<title>주차실태 현장조사 v0.2.23 배포본 2026-12-09</title>
+<title>주차실태 현장조사 v0.2.24 배포본 2026-12-09</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
@@ -144,6 +144,8 @@ table.sum th{background:var(--g1);font-weight:700}
 .blbl{background:transparent;border:0;box-shadow:none;font-size:11px;font-weight:800;color:#1e3a8a;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
 .blbl::before{display:none}
 #map.zoomlow .blbl{display:none}
+.blbl small{display:block;font-size:9.5px;font-weight:800;color:#22307a;line-height:1.1}
+#pgBtn.on{background:#22307a;color:#fff;border-color:#22307a}
 .vmk{width:22px;height:22px;border-radius:11px;color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45)}
 .fmk{width:28px;height:28px;border-radius:6px;color:#fff;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5);background:var(--bl)}
 .pinmk{font-size:34px;line-height:34px;text-align:center;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
@@ -236,13 +238,14 @@ table.sum th{background:var(--g1);font-weight:700}
 <body>
 <div id="app">
   <div id="hdr">
-    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.23</span></div>
+    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.24</span></div>
     <span class="chip" id="gpsChip">GPS 대기</span>
   </div>
   <div id="bar">
     <span>📍 <b id="curBlk">블록 -</b></span>
     <span id="roleChip" style="font-size:12.5px;font-weight:700;opacity:.85">📷 사진조사</span>
     <span class="sp"></span>
+    <button class="btn sm" id="pgBtn" style="display:none">👥</button>
     <button class="btn sm" id="roundBtn">회차 없음</button>
   </div>
   <div id="mapWrap">
@@ -331,6 +334,7 @@ table.sum th{background:var(--g1);font-weight:700}
 /* =========================================================
    주차장 수급 및 안전관리 실태조사 — 주차실태(수요) 사진조사 앱
    - 자료는 이 기기 브라우저(IndexedDB)에만 저장. 외부 전송 없음.
+   - v0.2.24: 진행 현황 공유(시설앱 v54~v59와 같은 구글 시트 웹 앱, app=silte → 주차실태진행 탭). 회차·블록마다 사진을 찍은 조사원·주간/야간·찍는 중/끝남·마지막 촬영 시각만 보냄(이름·연락처·사진·차량·장수 안 보냄). 상단 [👥] 켜기/끄기, 블록 칠(주간 아쿠아·야간 코랄, 찍는 중 빨간 점선), 블록 번호 옆 조사원 번호, 들어간 블록을 다른 조사원이 이미 찍었으면 알림.
    - v0.2.23: 야간 노출 시간 묶기(D) 뺌 — 걸으며 조명이 초마다 바뀌어 폰 자동 노출이 더 나음(지원 여부만 기록). 품질경고 기준을 판독 결과(12/08 1,391장)로 조정: 흔들림 = 구간 중앙값×0.45 미만 또는 선명도 4.5 미만, 어두움은 흔들림과 함께(밝기 25 미만)일 때만 덧붙임. 경고는 권고일 뿐 촬영은 그대로 계속 가능(문구 완화).
    - v0.2.22: 사용자 요청으로 v0.2.21의 ③ 야간 라이트 자동 켜기와 ⑤ 기울기(수평)·확대 안내를 뺌. 라이트는 [🔦 라이트] 단추로만. 기울기_deg 칸은 기록만 계속.
    - v0.2.21: 야간 번짐 줄이기(번호판 판독기와 협의) — ① 셔터 뒤 짧게(주간 0.3초·야간 0.5초) 연속 화면 중 안내틀 부분이 가장 선명한 화면을 저장 ② 저장한 사진이 이 구간 평소보다 많이 흐리거나 너무 어두우면 진동 2번 + [↺ 다시 찍기] 단추(누르면 그 사진 지우고 바로 다시 찍음) ③ 야간 회차는 라이트 자동 켜기(끌 수 있음) ④ 지원하는 폰은 야간에 노출 시간을 1/100초(어두우면 1/50초)로 묶음, 너무 어두우면 자동으로 원래대로 ⑤ 폰이 기울면 안내틀이 노랗게 + '수평' 안내, 3배 넘게 확대하면 안내 ⑥ photos.csv 끝에 칸 추가: 흔들림_dps·안정대기_ms·배율·라이트·선명도·밝기·노출_ms·품질경고·기울기_deg·후보화면수 (기존 칸·사진 크기·파일명 그대로).
@@ -345,7 +349,7 @@ table.sum th{background:var(--g1);font-weight:700}
    - v0.2.11: 흔들림 적은 순간 촬영 — 셔터 뒤 최대 0.3초 동안 자이로로 폰 흔들림을 보고 가장 안정된 화면을 저장.
    - v0.2.8: 사진조사 전용. 주차시설·안전 조사는 별도 앱(광산구 주차시설조사), 직접입력 수요조사 화면은 뺌(예전 기록은 보관·내보내기 가능).
    ========================================================= */
-const APP = { name: 'pk-field', ver: '0.2.23', schema: 2 };
+const APP = { name: 'pk-field', ver: '0.2.24', schema: 2 };
 const SRC_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;   // 배포용 파일을 만들 때 쓰는 앱 원본
 /* 배포본 키 가림: 파일을 메모장으로 열었을 때 키가 그대로 보이지 않게 하는 정도(보안 장치 아님 — 지도 요청 주소에는 키가 실림) */
 function obf(t) { const s = Math.random().toString(36).slice(2, 10); const d = Array.from(t, (c, i) => c.charCodeAt(0) ^ s.charCodeAt(i % s.length)); return btoa(JSON.stringify({ s, d })); }
@@ -470,8 +474,8 @@ function drawBlocks() {
   if (blkLayer) map.removeLayer(blkLayer);
   blkLayer = L.geoJSON(BLK, {
     pane: 'pBlk', interactive: false,
-    style: f => ({ color: '#1d4ed8', weight: 1.6, fillOpacity: selBlk === f.properties.block_id ? .12 : .02, fillColor: '#3b82f6', dashArray: selBlk === f.properties.block_id ? null : '4,3' }),
-    onEachFeature: (f, l) => l.bindTooltip(String(f.properties.block_id), { permanent: true, direction: 'center', className: 'blbl' })
+    style: f => pgStyle(f.properties.block_id, { color: '#1d4ed8', weight: 1.6, fillOpacity: selBlk === f.properties.block_id ? .12 : .02, fillColor: '#3b82f6', dashArray: selBlk === f.properties.block_id ? null : '4,3' }),
+    onEachFeature: (f, l) => l.bindTooltip(pgLabel(f.properties.block_id), { permanent: true, direction: 'center', className: 'blbl' })
   }).addTo(map);
 }
 map.on('zoomend', () => $('map').classList.toggle('zoomlow', map.getZoom() < 15));
@@ -657,7 +661,7 @@ function updCurBlk() {
   const b = gps ? blkAt(gps.lat, gps.lng) : null;
   $('curBlk').textContent = b ? `블록 ${b.block_id} · ${b.dong}` : (gps ? '블록 밖' : '블록 -');
   const id = b ? b.block_id : null;
-  if (id !== selBlk) { selBlk = id; drawBlocks(); }
+  if (id !== selBlk) { selBlk = id; drawBlocks(); pgEnter(id); }
 }
 map.on('dragstart', () => setFollow(false));
 setFollow(true);
@@ -794,11 +798,11 @@ function openRound() {
     const no = S.rounds.filter(r => r.date === date && r.band === pick).length + 1;
     const r = { id: uid('r'), date, band: pick, no, startedAt: nowLocal(), surveyor: S.cfg.name, sid: S.cfg.sid };
     if (!(await safePut('round', r))) return;
-    S.rounds.push(r); S.activeRound = r.id; await kvSet('activeRound', r.id);
+    S.rounds.push(r); S.activeRound = r.id; await kvSet('activeRound', r.id); pgRedraw();
     updRoundBtn(); renderFabs(); drawVeh(); drawShots(); closeSheet('shRound'); toast(`${roundLabel(r)} 시작`);
   };
   $('rBody').querySelectorAll('[data-r]').forEach(el => el.onclick = async () => {
-    S.activeRound = el.dataset.r; await kvSet('activeRound', S.activeRound);
+    S.activeRound = el.dataset.r; await kvSet('activeRound', S.activeRound); pgRedraw();
     updRoundBtn(); renderFabs(); drawVeh(); drawShots(); closeSheet('shRound');
   });
   openSheet('shRound');
@@ -1029,7 +1033,7 @@ async function camEnd(force) {
   s.endAt = Date.now(); s.endLocal = nowLocal();
   evt('end', { photos: sessShots(s.id).length, pending: p });
   await safePut('sess', s);
-  pmClose(true); TORCH.want = false; CAM.sess = null; wakeOff(); closeSheet('shCam'); toast('조사를 끝냈습니다');
+  pmClose(true); TORCH.want = false; CAM.sess = null; wakeOff(); closeSheet('shCam'); toast('조사를 끝냈습니다'); pgScan();
 }
 
 /* 카메라 */
@@ -1330,7 +1334,7 @@ async function shoot() {
     Object.assign(s, s2); S.shots.push(sh); CAM.sel = null;
     if (sh.qw) { CAM.retake = { id: sh.id, until: Date.now() + QW.MS }; retakeUI(); setTimeout(retakeUI, QW.MS + 50); vibe([90, 70, 90]); CAM.lastMsg = `⚠ #${sh.seq} ${sh.qw} 의심 — 필요하면 [↺ 다시 찍기]`; toast(`${sh.qw} 의심 — 흐려 보이면 [↺ 다시 찍기], 괜찮으면 그대로 계속 찍으세요`, 3000); evt('qwarn', { id: sh.id, qw: sh.qw, sharp: sh.sharp, bright: sh.bright }); }
     else { if (CAM.retake) { CAM.retake = null; retakeUI(); } CAM.lastMsg = ''; if (prev && prev.label === '' && prev.id !== sh.id) toast(`앞 사진 #${prev.seq} 미지정 — 썸네일을 눌러 나중에 지정할 수 있습니다`, 2500); }
-    renderCam();
+    renderCam(); pgScan();
     setTimeout(() => refinePos(sh), GF.win + 300);
   } catch (e) { console.error(e); toast('촬영 실패: ' + (e && e.message || e)); }
   finally { CAM.busy = false; }
@@ -1351,7 +1355,7 @@ async function undoShot() {
   last.del = true; CAM.excl.delete(last.id);
   if (!(await safeMany([['shot', last]]))) return;
   try { await dbDel('shotimg', last.id); } catch (e) {}
-  evt('delete', { id: last.id }); renderCam(); toast('사진을 지웠습니다');
+  evt('delete', { id: last.id }); renderCam(); toast('사진을 지웠습니다'); pgScan();
 }
 
 /* 건별 지정: 유형 버튼은 '지정 대상' 사진에 바로 붙음
@@ -1868,6 +1872,163 @@ $('gStart').onclick = async () => {
 };
 
 /* ===== 시작 ===== */
+/* ===== v0.2.24: 진행 현황 공유 — 조사원끼리 누가 어느 블록을 찍었는지 지도에 봄 (시설앱 v54~v59와 같은 구글 시트 웹 앱, parking-tools\progress-sheet)
+   - 키 = 회차날짜|주간/야간|회차번호|블록 (예 2026-12-09|주간|1|29). 이 회차에 그 블록 안에서 사진을 찍었으면 기록
+     상태: 찍는 중(draft) = 아직 안 끝낸 구간이 그 블록에서 찍음 / 끝남(done) = 그 블록을 찍은 구간이 모두 끝남. 주간 회차는 주간상태 칸, 야간 회차는 야간상태 칸
+   - 보내는 것: 키·조사원 번호·블록·상태·마지막 촬영 시각·종류('사진')·이름 칸(회차 이름). 이름·연락처·사진·차량번호·장수·좌표는 보내지 않음
+   - 바뀐 것만 모아 4초 뒤 보냄. 인터넷이 안 되면 이 기기에 모아 두었다가 다시 보냄(1분마다·화면 켜질 때·인터넷 돌아올 때). 1분마다 받아 옴
+   - 폰에서 [정리]로 지운 날짜는 시트에서 지우지 않음(내 예전 기록은 시트에서 받아 칠함). 마지막 사진을 지워 블록에 사진이 없어지면 빈 상태로 보냄
+   - 시트 웹 앱이 주차실태용(app=silte)으로 다시 배포된 것을 확인하기 전에는 보내지도 받지도 않음 (시설앱 탭에 섞이지 않게)
+   - 지도: 보는 범위 = 지금 고른 회차(없으면 오늘 전체). 주간 끝남 아쿠아 #85CED1 · 야간 끝남 코랄 #FF9E80 · 찍는 중 빨간 점선 테두리, 블록 번호 밑에 찍은 조사원 번호 */
+const PG_URL0 = 'https://script.google.com/macros/s/AKfycbybtsRWFQosMIF_Mxtgwvr3b0hpwxkbvu6Co4oF3DjlIiowO7FCYDJP8MFtcDr9QQs2/exec', PG_TOK = 'gsp26-prog', PG_APP = 'silte';
+const K_PG = 'pkf_pg_cache', K_PGQ = 'pkf_pg_q', K_PGS = 'pkf_pg_sent', K_PGV = 'pkf_pg_view', K_PGOK = 'pkf_pg_srvok';
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+const lsPut = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const pgUrl = () => { try { return localStorage.getItem('pkf_pg_url') || PG_URL0; } catch (e) { return PG_URL0; } };
+let PG = null, pgV = lsGet(K_PGV, true);
+const pgVw = () => !!(PG && pgV);
+const pgT = t => { t = String(t || ''); return t.length >= 16 ? t.slice(5, 10).replace('-', '/') + ' ' + t.slice(11, 16) : t; };
+const pgBlkOf = x => { if (x._pb === undefined || x._pbAt !== x.lat + ',' + x.lng) { const b = x.lat == null ? null : blkAt(x.lat, x.lng); x._pb = b ? String(b.block_id) : ''; x._pbAt = x.lat + ',' + x.lng; } return x._pb; };
+function pgLocal() {   // 이 기기 자료 → 키별 상태
+  const out = new Map(), sById = new Map(S.sess.map(s => [s.id, s])), dels = new Set();
+  for (const x of S.shots) {
+    const s = sById.get(x.sessId); if (!s) continue;
+    const b = pgBlkOf(x); if (!b) continue;
+    const k = `${s.roundDate || s.date}|${s.band}|${s.roundNo}|${b}`;
+    if (x.del) { dels.add(k); continue; }
+    let o = out.get(k); if (!o) out.set(k, o = { k, b, band: s.band, open: false, t: '', nm: `${(s.roundDate || s.date).slice(5).replace('-', '/')} ${s.band} ${s.roundNo}회차` });
+    if (!s.endAt) o.open = true; if (x.tl > o.t) o.t = x.tl;
+  }
+  for (const o of out.values()) { const st = o.open ? 'draft' : 'done'; o.s = o.band === '야간' ? '' : st; o.ns = o.band === '야간' ? st : ''; o.g = [o.s, o.ns, o.b].join('|'); }
+  out.dels = [...dels].filter(k => !out.has(k));   // 지운 사진만 남은 키 (폰에서 [정리]로 없어진 구간은 여기 안 들어감)
+  return out;
+}
+function pgInit() {
+  if (PG) return;
+  PG = { idx: new Map(), mine: new Map(), at: '', q: lsGet(K_PGQ, {}), sent: lsGet(K_PGS, {}), busy: false, err: '', pt: null, last: 0, ok: lsGet(K_PGOK, '') === pgUrl() };
+  const c = lsGet(K_PG, null); if (c && Array.isArray(c.rows)) pgSet(c.rows, c.at);
+  $('pgBtn').style.display = ''; $('pgBtn').onclick = pgToggle; pgBtnUpd();
+  pgScan(); pgRedraw();
+  setInterval(() => { pgScan(); pgTick(false); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pgTick(false); });
+  window.addEventListener('online', () => pgTick(false));
+  setTimeout(() => pgTick(false), 1500);
+}
+function pgScan() {
+  if (!PG || !S.cfg.sid) return; let ch = 0;
+  const loc = pgLocal();
+  for (const o of loc.values()) {
+    if (PG.sent[o.k] === o.g || (PG.q[o.k] && PG.q[o.k].g === o.g)) continue;
+    PG.q[o.k] = { k: o.k, b: o.b, s: o.s, ns: o.ns, t: o.t, kd: '사진', nm: o.nm, tmp: '', lat: '', lon: '', g: o.g }; ch = 1;
+  }
+  for (const k of loc.dels) {   // 사진을 지워 블록에 사진이 없어졌으면 빈 상태로 보냄. [정리]로 지운 날짜는 시트에 그대로 둠
+    if (PG.sent[k] == null) { if (PG.q[k]) { delete PG.q[k]; ch = 1; } continue; }   // 아직 안 보낸 것은 큐에서만 뺌
+    if (PG.q[k] && PG.q[k].del) continue;
+    PG.q[k] = { k, b: k.slice(k.lastIndexOf('|') + 1), s: '', ns: '', t: nowLocal(), kd: '', nm: '', tmp: '', lat: '', lon: '', g: 'DEL', del: 1 }; ch = 1;
+  }
+  if (ch) { lsPut(K_PGQ, PG.q); clearTimeout(PG.pt); PG.pt = setTimeout(() => pgTick(true), 4000); pgRedraw(); }
+}
+function pgSet(rows, at) {
+  const me = String(S.cfg.sid || ''), idx = new Map(), mine = new Map();
+  for (const a of rows) {
+    if (!Array.isArray(a)) continue;
+    const x = { k: String(a[0] || ''), sid: String(a[1] || ''), b: String(a[2] || ''), s: String(a[3] || ''), ns: String(a[4] || ''), t: String(a[5] || '') };
+    if (!x.k || !x.sid || (!x.s && !x.ns) || x.k.split('|').length !== 4) continue;
+    if (me && x.sid === me) { mine.set(x.k, x); continue; }
+    if (!idx.has(x.k)) idx.set(x.k, []); idx.get(x.k).push(x);
+  }
+  PG.rows = rows; PG.at = at || ''; PG.idx = idx; PG.mine = mine;
+}
+async function pgProbe() {   // 웹 앱이 app 값을 알아듣는지(=주차실태용으로 다시 배포됐는지) 확인. 모르는 app 값에 err:'app'을 돌려주면 됨
+  const u = pgUrl();
+  const j = await (await fetch(u + (u.includes('?') ? '&' : '?') + 'tok=' + encodeURIComponent(PG_TOK) + '&app=__probe&t=' + Date.now(), { cache: 'no-store' })).json();
+  if (j && j.ok === false && j.err === 'app') { PG.ok = true; lsPut(K_PGOK, u); return true; }
+  throw Error('시트 웹 앱이 아직 주차실태용으로 다시 배포되지 않았습니다 (보내지 않고 이 폰에 모아 둠)');
+}
+async function pgTick(pushOnly) {
+  if (!PG || PG.busy || navigator.onLine === false) return;
+  if (!pushOnly && document.visibilityState === 'hidden') return;
+  PG.busy = true;
+  try {
+    if (!PG.ok) await pgProbe();
+    const ks = Object.keys(PG.q);
+    if (ks.length && S.cfg.sid) {
+      const rows = ks.slice(0, 300).map(k => PG.q[k]);
+      const rsp = await fetch(pgUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ tok: PG_TOK, app: PG_APP, sid: S.cfg.sid, v: APP.ver, rows }), cache: 'no-store' });
+      const j = await rsp.json(); if (!j || !j.ok) throw Error((j && j.err) || '보내기 실패');
+      for (const x of rows) { const cur = PG.q[x.k]; if (cur && cur.g === x.g) delete PG.q[x.k]; if (x.del) delete PG.sent[x.k]; else PG.sent[x.k] = x.g; }
+      lsPut(K_PGQ, PG.q); lsPut(K_PGS, PG.sent);
+      if (Object.keys(PG.q).length) { clearTimeout(PG.pt); PG.pt = setTimeout(() => pgTick(true), 1500); }
+    }
+    if (!pushOnly || Date.now() - PG.last > 20000) {
+      const u = pgUrl();
+      const j = await (await fetch(u + (u.includes('?') ? '&' : '?') + 'tok=' + encodeURIComponent(PG_TOK) + '&app=' + PG_APP + '&t=' + Date.now(), { cache: 'no-store' })).json();
+      if (!j || !j.ok) throw Error((j && j.err) || '받기 실패');
+      pgSet(Array.isArray(j.rows) ? j.rows : [], nowLocal()); PG.last = Date.now(); lsPut(K_PG, { at: PG.at, rows: PG.rows });
+      pgRedraw();
+    }
+    PG.err = '';
+  } catch (err) { PG.err = err && err.name === 'TypeError' ? '서버에 연결하지 못했습니다 (인터넷 확인)' : err && err.name === 'SyntaxError' ? '시트 응답이 올바르지 않습니다 (웹 앱 배포·권한 확인)' : String((err && err.message) || err); }
+  finally { PG.busy = false; pgBtnUpd(); }
+}
+function pgScope() {   // 지금 보는 범위: 고른 회차, 없으면 오늘 전체
+  const r = S.rounds.find(x => x.id === S.activeRound);
+  return r ? `${r.date}|${r.band}|${r.no}|` : todayLocal() + '|';
+}
+function pgBlocks() {   // 블록별 {dd:주간 끝남, nd:야간 끝남, dr:찍는 중, sids}
+  const sc = pgScope(), m = new Map(), me = String(S.cfg.sid || '나');
+  const add = (k, sid, s, ns, t) => {
+    if (!k.startsWith(sc)) return; const b = k.slice(k.lastIndexOf('|') + 1);
+    let o = m.get(b); if (!o) m.set(b, o = { dd: 0, nd: 0, dr: 0, sids: new Map() });
+    if (s === 'done') o.dd++; if (ns === 'done') o.nd++; if (s === 'draft' || ns === 'draft') o.dr++;
+    const st = s === 'done' || ns === 'done' ? '끝남' : '찍는 중', band = k.split('|')[1], prev = o.sids.get(sid);
+    if (!prev || t > prev.t) o.sids.set(sid, { st, band, t, no: k.split('|')[2] });
+  };
+  const loc = pgLocal();
+  for (const o of loc.values()) add(o.k, me, o.s, o.ns, o.t);
+  for (const [k, x] of PG.mine) if (!loc.has(k)) add(k, me, x.s, x.ns, x.t);
+  for (const L_ of PG.idx.values()) for (const x of L_) add(x.k, x.sid, x.s, x.ns, x.t);
+  return m;
+}
+function pgStyle(id, st) {
+  if (!pgVw()) return st; const o = (PG.bl || (PG.bl = pgBlocks())).get(String(id)); if (!o) return st;
+  const act = selBlk === id;
+  if (o.nd) Object.assign(st, { fillColor: '#FF9E80', fillOpacity: .45, color: act ? st.color : '#E8694A', dashArray: null });
+  else if (o.dd) Object.assign(st, { fillColor: '#85CED1', fillOpacity: .5, color: act ? st.color : '#3A9EA5', dashArray: null });
+  if (o.dr && !o.dd && !o.nd) Object.assign(st, { color: '#dc2626', weight: 3, dashArray: '5,4' });
+  else if (o.dr) Object.assign(st, { weight: 2.6 });
+  return st;
+}
+function pgLabel(id) {
+  const t = esc(String(id)); if (!pgVw()) return t;
+  const o = (PG.bl || (PG.bl = pgBlocks())).get(String(id)); if (!o) return t;
+  const me = String(S.cfg.sid || '나');
+  return t + '<small>' + [...o.sids.keys()].sort().map(s => esc(s === me ? '나' : s)).join(' ') + '</small>';
+}
+function pgRedraw() { if (!PG) return; PG.bl = null; try { if (BLK) drawBlocks(); } catch (e) {} pgBtnUpd(); }
+function pgEnter(id) {   // 들어간 블록을 이 회차에 다른 조사원이 이미 찍었으면 알림
+  if (!pgVw() || id == null || !CAM.sess) return;
+  const o = (PG.bl || (PG.bl = pgBlocks())).get(String(id)); if (!o) return;
+  const me = String(S.cfg.sid || '나'), ot = [...o.sids.entries()].filter(([s]) => s !== me);
+  if (!ot.length) return;
+  toast(`👥 블록 ${id}: 이미 다른 조사원이 찍은 곳입니다 — ` + ot.map(([s, x]) => `${s} ${x.band} ${x.no}회차 ${x.st} (${pgT(x.t)})`).join(' / '), 4500);
+}
+function pgBtnUpd() {
+  const b = $('pgBtn'); if (!b || !PG) return; b.classList.toggle('on', !!pgV);
+  let n = 0, me = 0, ms = String(S.cfg.sid || '나');
+  if (pgV) { const m = PG.bl || (PG.bl = pgBlocks()); for (const o of m.values()) if (o.dd || o.nd) { n++; if (o.sids.has(ms) && o.sids.get(ms).st === '끝남') me++; } }
+  b.textContent = pgV ? (n ? `👥 ${me}+${n - me}` : '👥 켜짐') : '👥 꺼짐';
+  b.title = PG.err ? '진행 현황 연결 오류: ' + PG.err : `진행 현황 (마지막으로 받은 시각 ${PG.at ? pgT(PG.at) : '없음'}${Object.keys(PG.q).length ? ` · 못 보낸 ${Object.keys(PG.q).length}건` : ''})`;
+  b.style.borderColor = PG.err && pgV ? '#f59e0b' : '';
+}
+function pgToggle() {
+  if (!PG) return;
+  pgV = !pgV; lsPut(K_PGV, pgV); pgRedraw();
+  if (pgV) {
+    PG.last = 0; pgTick(false);
+    toast(`진행 현황 표시 (${S.activeRound ? '지금 회차' : '오늘 전체'}): 아쿠아 = 주간 끝남 · 코랄 = 야간 끝남 · 빨간 점선 = 찍는 중 · 블록 번호 밑 = 찍은 조사원. [👥 나+다른 조사원] 끝난 블록 수` + (PG.err ? `\n⚠ ${PG.err}` : ''), 5000);
+  } else toast('진행 현황 표시를 껐습니다 (보내기는 계속합니다)');
+}
 async function loadAll() {
   S.rounds = await dbAll('round'); S.veh = await dbAll('veh'); S.fac = await dbAll('fac');   // 예전 버전 시설 조사표 — 화면은 없지만 백업에 그대로 실어 둠
   S.sess = await dbAll('sess'); S.shots = await dbAll('shot');
@@ -1889,6 +2050,7 @@ async function loadAll() {
   try { map.fitBounds(L.geoJSON(BLK).getBounds(), { animate: false }); } catch (e) {}
   $('map').classList.toggle('zoomlow', map.getZoom() < 15);
   await loadAll();
+  pgInit();
   startGPS();
   applyRole();
   if (!S.cfg.name || !S.cfg.sid) openReg();

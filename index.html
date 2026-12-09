@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1e3a8a">
-<title>주차실태 현장조사 v0.2.19 배포본 2026-12-03</title>
+<title>주차실태 현장조사 v0.2.20 배포본 2026-12-09</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
@@ -231,7 +231,7 @@ table.sum th{background:var(--g1);font-weight:700}
 <body>
 <div id="app">
   <div id="hdr">
-    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.19</span></div>
+    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.20</span></div>
     <span class="chip" id="gpsChip">GPS 대기</span>
   </div>
   <div id="bar">
@@ -310,7 +310,7 @@ table.sum th{background:var(--g1);font-weight:700}
     <div id="camPend"><div class="pmh"><b id="pmTitle"></b><button class="btn sm" id="pmBack">← 촬영</button><button class="btn sm d" id="pmEnd">그대로 끝내기</button></div><div id="pmBig"></div><div id="pmList"></div></div>
   </div>
   <div class="strip" id="camStrip"></div>
-  <div class="cbar"><button class="btn sm" id="camUndoShot">↶ 사진 취소</button><button class="btn sm" id="camTorch" style="display:none">🔦</button><span class="grow" id="camLast"></span></div>
+  <div class="cbar"><button class="btn sm" id="camUndoShot">↶ 사진 취소</button><button class="btn sm" id="camTorch">🔦 라이트</button><span class="grow" id="camLast"></span></div>
   <div id="camTgt"></div><div id="camLbl2"></div>
   <div class="cbot"><button id="cShot" class="cbig">● 촬영</button></div>
 </div>
@@ -326,6 +326,7 @@ table.sum th{background:var(--g1);font-weight:700}
 /* =========================================================
    주차장 수급 및 안전관리 실태조사 — 주차실태(수요) 사진조사 앱
    - 자료는 이 기기 브라우저(IndexedDB)에만 저장. 외부 전송 없음.
+   - v0.2.20: 라이트(🔦) 단추를 모든 폰에 항상 보이게. 갤럭시 등에서 카메라를 막 연 순간엔 라이트 지원이 안 보이다 늦게 잡히는 경우·라이트 없는 렌즈가 열린 경우를 처리 — 누르면 다시 확인하고, 안 되면 라이트 있는 뒤 카메라를 찾아 바꿔 엶(폰에 기억). 그래도 안 되면 이유 안내(카톡 안 브라우저 등). 카메라·라이트 상태를 events.csv에 남김.
    - v0.2.19: 야간조사 시작 기준을 20시 → 19시로 (회차 시간대 자동 선택·안내 문구). 주차시설조사 v45와 같음. 기록 시각은 실제 시각 그대로.
    - v0.2.18: [조사 끝]을 눌렀을 때 미지정 사진이 있으면 '미지정 모아보기' 화면 — 미지정만 크게 한 장씩 보며 바로 유형 지정(지정하면 다음 미지정으로). 촬영 중 '⚠ 미지정' 알림을 눌러도 열림.
    - v0.2.17: 두 손가락 확대·회전 중에도 그림(블록경계·스쿨존·유예구간·사진 점·내 위치)이 지도에 붙어 움직이게 — 주차시설조사 앱과 같은 설정(캔버스 그리기·확대 애니메이션 끔·움직이는 순간마다 다시 그림).
@@ -336,7 +337,7 @@ table.sum th{background:var(--g1);font-weight:700}
    - v0.2.11: 흔들림 적은 순간 촬영 — 셔터 뒤 최대 0.3초 동안 자이로로 폰 흔들림을 보고 가장 안정된 화면을 저장.
    - v0.2.8: 사진조사 전용. 주차시설·안전 조사는 별도 앱(광산구 주차시설조사), 직접입력 수요조사 화면은 뺌(예전 기록은 보관·내보내기 가능).
    ========================================================= */
-const APP = { name: 'pk-field', ver: '0.2.19', schema: 2 };
+const APP = { name: 'pk-field', ver: '0.2.20', schema: 2 };
 const SRC_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;   // 배포용 파일을 만들 때 쓰는 앱 원본
 /* 배포본 키 가림: 파일을 메모장으로 열었을 때 키가 그대로 보이지 않게 하는 정도(보안 장치 아님 — 지도 요청 주소에는 키가 실림) */
 function obf(t) { const s = Math.random().toString(36).slice(2, 10); const d = Array.from(t, (c, i) => c.charCodeAt(0) ^ s.charCodeAt(i % s.length)); return btoa(JSON.stringify({ s, d })); }
@@ -1020,19 +1021,19 @@ async function camEnd(force) {
   s.endAt = Date.now(); s.endLocal = nowLocal();
   evt('end', { photos: sessShots(s.id).length, pending: p });
   await safePut('sess', s);
-  pmClose(true); CAM.sess = null; wakeOff(); closeSheet('shCam'); toast('조사를 끝냈습니다');
+  pmClose(true); TORCH.want = false; CAM.sess = null; wakeOff(); closeSheet('shCam'); toast('조사를 끝냈습니다');
 }
 
 /* 카메라 */
 async function camOpen() {
   camClose(); $('camMsg').textContent = '';
   try {
-    CAM.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    CAM.stream = await camGet(S.cfg.camDev);
     const v = $('camV'); v.srcObject = CAM.stream; await v.play().catch(() => {});
     CAM.track = CAM.stream.getVideoTracks()[0];
     let caps = {}; try { caps = CAM.track.getCapabilities ? CAM.track.getCapabilities() : {}; } catch (e) {}
-    CAM.torch = false; $('camTorch').style.display = caps.torch ? '' : 'none'; $('camTorch').classList.remove('on');
-    zoomSetup(caps); stbStart();
+    CAM.torch = false; torchUI();
+    zoomSetup(caps); stbStart(); torchProbe();
   } catch (e) {
     $('camMsg').textContent = '카메라를 열 수 없습니다 — ' + (e && e.name === 'NotAllowedError' ? '카메라 권한을 허용하세요 (주소창 왼쪽 자물쇠 > 권한)' : (e && e.message || e));
     evt('camError', { msg: String(e && e.message || e) });
@@ -1067,7 +1068,7 @@ async function zoomTo(z, quiet) {
   if (ZM.hw) {
     if (ZM.busy) { ZM.want = z; return; }
     ZM.busy = true;
-    try { if (CAM.track) { await CAM.track.applyConstraints({ advanced: [{ zoom: z }] }); ZM.z = z; } }
+    try { if (CAM.track) { await CAM.track.applyConstraints({ advanced: [CAM.torch ? { zoom: z, torch: true } : { zoom: z }] }); ZM.z = z; } }
     catch (e) { console.warn('zoom', e); }
     finally { ZM.busy = false; }
     if (ZM.want != null) { const w = ZM.want; ZM.want = null; if (Math.abs(w - ZM.z) > 1e-6) { zoomTo(w, quiet); return; } }
@@ -1086,10 +1087,89 @@ async function zoomTo(z, quiet) {
 function camClose() { stbStop(); if (CAM.stream) CAM.stream.getTracks().forEach(t => t.stop()); CAM.stream = null; CAM.track = null; const v = $('camV'); if (v) v.srcObject = null; }
 async function wakeOn() { try { if (navigator.wakeLock && !CAM.wake) { CAM.wake = await navigator.wakeLock.request('screen'); CAM.wake.addEventListener('release', () => { CAM.wake = null; }); } } catch (e) {} }
 function wakeOff() { try { CAM.wake && CAM.wake.release(); } catch (e) {} CAM.wake = null; }
+/* ----- 라이트(손전등) v0.2.20 -----
+   원인: 갤럭시 크롬 등은 카메라를 연 직후 getCapabilities()에 torch가 아직 안 들어 있다가 화면이 나오고 나서야 잡히는 경우가 있고,
+   뒤 카메라가 여러 개인 폰은 라이트가 없는 렌즈(광각 등)가 열리기도 함. 전에는 연 순간 한 번만 보고 단추를 숨겼음.
+   지금: 단추는 항상 보임. 누르면 ① 지금 카메라에 바로 켜 보고 ② 안 되면 라이트 있는 뒤 카메라를 찾아 바꿔 엶(폰에 기억) ③ 그래도 안 되면 이유 안내 */
+const TORCH = { ok: null, want: false, busy: false };   // ok: 지금 카메라 라이트 지원(null=모름)
+const UA = navigator.userAgent || '';
+const uaKind = () => /KAKAOTALK/i.test(UA) ? '카카오톡' : /NAVER\(inapp|NAVER/i.test(UA) ? '네이버앱' : /SamsungBrowser/i.test(UA) ? '삼성인터넷' : /Firefox|FxiOS/i.test(UA) ? '파이어폭스' : /CriOS/i.test(UA) ? '아이폰 크롬' : /iPhone|iPad/i.test(UA) ? '사파리' : /Chrome/i.test(UA) ? '크롬' : '기타';
+async function camGet(dev) {
+  const base = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+  if (dev) { try { return await navigator.mediaDevices.getUserMedia({ video: { ...base, deviceId: { exact: dev } }, audio: false }); } catch (e) { S.cfg.camDev = ''; kvSet('cfg', S.cfg).catch(() => {}); } }
+  return navigator.mediaDevices.getUserMedia({ video: { ...base, facingMode: { ideal: 'environment' } }, audio: false });
+}
+function trkTorch(t) {   // 이 트랙이 라이트를 지원한다고 알려 주는지
+  try { const c = t && t.getCapabilities ? t.getCapabilities() : {}; if (c.torch === true || (Array.isArray(c.torch) && c.torch.includes(true))) return true; if (Array.isArray(c.fillLightMode) && c.fillLightMode.includes('flash')) return true; } catch (e) {}
+  return false;
+}
+function torchUI() { const b = $('camTorch'); if (!b) return; b.classList.toggle('on', CAM.torch); b.textContent = CAM.torch ? '🔦 라이트 켜짐' : '🔦 라이트'; b.style.opacity = TORCH.ok === false ? '.6' : ''; }
+async function torchSet(on) {   // 지금 카메라에 켜기/끄기. 성공하면 true
+  const t = CAM.track; if (!t) return false;
+  try {
+    await t.applyConstraints({ advanced: [{ torch: on }] });
+    let st = {}; try { st = t.getSettings ? t.getSettings() : {}; } catch (e) {}
+    if (on && st.torch === false) return false;
+    CAM.torch = on; torchUI(); return true;
+  } catch (e) { return false; }
+}
+async function torchProbe() {   // 화면이 나온 뒤 다시 확인 (늦게 잡히는 폰), 라이트를 켜 둔 채 카메라가 다시 열렸으면 다시 켬
+  const t0 = CAM.track;
+  for (const ms of [0, 400, 1200, 2500]) {
+    if (ms) await new Promise(r => setTimeout(r, ms));
+    if (CAM.track !== t0) return;
+    if (trkTorch(t0)) { TORCH.ok = true; break; }
+  }
+  if (CAM.track !== t0) return;
+  if (TORCH.ok !== true) TORCH.ok = null;
+  let lb = ''; try { lb = t0.label || ''; } catch (e) {}
+  evt('cam', { label: lb.slice(0, 60), torch: TORCH.ok === true, browser: uaKind(), dev: S.cfg.camDev ? 'saved' : 'auto' });
+  if (TORCH.want) torchSet(true);
+  torchUI();
+}
+async function torchFind() {   // 라이트 있는 뒤 카메라 찾기 → 찾으면 그 카메라로 바꿔 엶
+  let devs = []; try { devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (e) {}
+  let cur = ''; try { cur = CAM.track.getSettings().deviceId || ''; } catch (e) {}
+  const back = devs.filter(d => !/front|전면|user|selfie/i.test(d.label || ''));
+  const cand = back.filter(d => d.deviceId && d.deviceId !== cur);
+  if (!cand.length) return false;
+  toast('라이트 있는 카메라를 찾는 중…', 3000);
+  camClose();   // 많은 안드로이드는 카메라 두 개를 동시에 못 엶
+  for (const d of cand) {
+    let st = null;
+    try {
+      st = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: d.deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+      const t = st.getVideoTracks()[0]; let has = false;
+      for (const ms of [0, 400, 1000]) { if (ms) await new Promise(r => setTimeout(r, ms)); if (trkTorch(t)) { has = true; break; } }
+      if (!has) { try { await t.applyConstraints({ advanced: [{ torch: true }] }); const s2 = t.getSettings ? t.getSettings() : {}; has = s2.torch === true; await t.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); } catch (e) {} }
+      st.getTracks().forEach(x => x.stop());
+      if (has) { S.cfg.camDev = d.deviceId; await kvSet('cfg', S.cfg); evt('torchCam', { label: (d.label || '').slice(0, 60) }); return true; }
+    } catch (e) { if (st) st.getTracks().forEach(x => x.stop()); }
+  }
+  return false;
+}
 async function torchToggle() {
-  if (!CAM.track) return;
-  try { await CAM.track.applyConstraints({ advanced: [{ torch: !CAM.torch }] }); CAM.torch = !CAM.torch; $('camTorch').classList.toggle('on', CAM.torch); }
-  catch (e) { toast('이 폰은 손전등 제어를 지원하지 않습니다'); }
+  if (!CAM.track || TORCH.busy) return;
+  TORCH.busy = true;
+  try {
+    const on = !CAM.torch;
+    if (await torchSet(on)) { TORCH.want = on; TORCH.ok = true; evt('torch', { on }); return; }
+    if (!on) { CAM.torch = false; TORCH.want = false; torchUI(); return; }
+    // 지금 카메라로는 안 켜짐 → 라이트 있는 뒤 카메라 찾기
+    const found = await torchFind();
+    TORCH.want = true;
+    await camOpen();
+    if (found && await torchSet(true)) { TORCH.ok = true; toast('라이트 있는 카메라로 바꿨습니다'); evt('torch', { on: true, switched: true }); return; }
+    TORCH.want = false; TORCH.ok = false; torchUI();
+    const k = uaKind();
+    evt('torch', { on: true, fail: true, browser: k });
+    const msg = k === '카카오톡' || k === '네이버앱' ? `${k} 안 브라우저에서는 라이트를 켤 수 없습니다. 오른쪽 위 메뉴(⋮)에서 [다른 브라우저로 열기]로 크롬(아이폰은 사파리)에서 여세요.`
+      : k === '삼성인터넷' || k === '파이어폭스' ? `${k}에서는 라이트가 안 켜집니다. 이 주소를 크롬(아이폰은 사파리)으로 여세요.`
+      : k === '아이폰 크롬' ? '아이폰은 사파리에서 열어야 라이트가 켜집니다.'
+      : /iPhone|iPad/i.test(UA) ? '이 아이폰에서는 라이트 제어가 안 됩니다 — iOS를 최신 버전으로 업데이트한 뒤 사파리에서 여세요.'
+      : '이 폰·브라우저는 카메라 라이트 제어를 지원하지 않습니다. 크롬 최신 버전으로 여세요.';
+    await ask('라이트를 켤 수 없음', msg, '확인');
+  } finally { TORCH.busy = false; }
 }
 document.addEventListener('visibilitychange', () => {
   if (!CAM.sess || !stack.includes('shCam')) return;

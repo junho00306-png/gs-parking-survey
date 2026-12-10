@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1e3a8a">
-<title>주차실태 현장조사 v0.2.29 배포본 2026-12-10</title>
+<title>주차실태 현장조사 v0.2.30 배포본 2026-12-10</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
@@ -247,7 +247,7 @@ table.sum th{background:var(--g1);font-weight:700}
 <body>
 <div id="app">
   <div id="hdr">
-    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.29</span></div>
+    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.30</span></div>
     <span class="chip" id="gpsChip">GPS 대기</span>
   </div>
   <div id="bar">
@@ -357,6 +357,7 @@ table.sum th{background:var(--g1);font-weight:700}
    - v0.2.27: 진행 현황 주고받기를 시설앱 v63과 같게(사용자 결정 — 블록은 조사원별로 배정돼 겹치지 않음, 했는지 확인용). 1분마다 받기 없앰. 받기 = [👥] 켤 때·[👥] 창 열 때·앱 열 때(켜져 있으면). 조사 중에는 폰에 모아 두고 조사끝에 한꺼번에 보냄, 조사 밖에서는 화면 복귀·인터넷 재연결 때 보내기만. 받기는 since=마지막 now로 바뀐 줄만 받아 합침(옛 스크립트면 전체 교체). [👥] 창에서 직접 고친 것은 바로 보냄.
    - v0.2.28: 회차 자동(조사일·주간/야간을 조사 시작 시각으로 정함, 0~7시는 전날 야간). [📷 조사 시작] 때 조사할 블록을 고름(여러 개 가능, 조사 중 [블록] 버튼으로 바꿈) → 사진마다 '조사블록'. [조사 끝] 때 블록마다 다 끝남/남음(다음 구간에서 이어서). 진행 현황은 고른 블록·다 끝남 기준. ZIP 끝에 칸 추가: sessions.csv 조사블록·블록완료, photos.csv 조사블록
    - v0.2.29: 고른 블록 밖 알림 — 고르지 않은 블록 안쪽(경계 15m 넘게, GPS ±25m 이내)에서 사진 3장이 연달아 찍히면 진동·안내 + [블록] 버튼이 주황색 '⚠ 지금 블록 N · 바꾸기'. 촬영은 막지 않음. 이미 찍은 사진은 옮기지 않음(사무실 데이터종합에서 담당자가 판단해 고침). events.csv 종류 blkWarn
+   - v0.2.30: [설정·백업]에서 구간 하나만 골라 지우기([이 구간 지우기], 촬영 중인 구간 빼고, 진행중이어도 됨). 사진 0장 구간은 '내보내지 않음'으로 세지 않음 → 잘못 눌러 시작한 빈 구간 때문에 '내보내지 않은 사진' 안내가 뜨지 않음. 다운로드·공유를 1회 이상 한 구간은 내보낸 것으로 봄. 지운 구간에만 있던 진행 현황 줄은 시트에서도 지움(폰에서 정리한 날짜의 줄은 그대로)
    - v0.2.26: 진행 현황 자동 판정(블록에서 사진 5장 이상 또는 경계 15m 안쪽으로 100m 이상 걸음 — 경계 도로 GPS 오차 거름). [👥] 창에서 내 블록마다 자동·조사완료·미조사 직접 수정, 사진 없는 블록 넣기(시트 종류 칸 수동). 관리자 노트북 화면에서 고친 것도 따라감.
    - v0.2.25: 진행 현황 지도를 지금 회차·오늘만이 아니라 조사 전체 기간으로(다른 조사원이 예전에 찍은 블록도 보임). 사무실 ZIP으로 시트 채움(parking-tools\progress-sheet\zip2sheet_silte.py).
    - v0.2.24: 진행 현황 공유(시설앱 v54~v59와 같은 구글 시트 웹 앱, app=silte → 주차실태진행 탭). 회차·블록마다 사진을 찍은 조사원·주간/야간·찍는 중/끝남·마지막 촬영 시각만 보냄(이름·연락처·사진·차량·장수 안 보냄). 상단 [👥] 켜기/끄기, 블록 칠(주간 아쿠아·야간 코랄, 찍는 중 빨간 점선), 블록 번호 옆 조사원 번호, 들어간 블록을 다른 조사원이 이미 찍었으면 알림.
@@ -374,7 +375,7 @@ table.sum th{background:var(--g1);font-weight:700}
    - v0.2.11: 흔들림 적은 순간 촬영 — 셔터 뒤 최대 0.3초 동안 자이로로 폰 흔들림을 보고 가장 안정된 화면을 저장.
    - v0.2.8: 사진조사 전용. 주차시설·안전 조사는 별도 앱(광산구 주차시설조사), 직접입력 수요조사 화면은 뺌(예전 기록은 보관·내보내기 가능).
    ========================================================= */
-const APP = { name: 'pk-field', ver: '0.2.29', schema: 2 };
+const APP = { name: 'pk-field', ver: '0.2.30', schema: 2 };
 const SRC_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;   // 배포용 파일을 만들 때 쓰는 앱 원본
 /* 배포본 키 가림: 파일을 메모장으로 열었을 때 키가 그대로 보이지 않게 하는 정도(보안 장치 아님 — 지도 요청 주소에는 키가 실림) */
 function obf(t) { const s = Math.random().toString(36).slice(2, 10); const d = Array.from(t, (c, i) => c.charCodeAt(0) ^ s.charCodeAt(i % s.length)); return btoa(JSON.stringify({ s, d })); }
@@ -1145,8 +1146,8 @@ async function camStart() {
   if (!S.cfg.name) { openReg(); return; }
   if (!S.cfg.sid) { await ask('조사원 번호 필요', '사진 파일 이름에 조사원 번호가 들어갑니다.\n[설정·백업] > 조사원에서 조사원 번호(예: S03)를 넣고 저장하세요.', '확인'); renderSet(); openSheet('shSet'); return; }
   const ex = openSess(); if (ex) { camResume(ex); return; }
-  { const old = photoDates().filter(d => d < todayLocal()).map(d => [d, dayStat(d)]).filter(([, t]) => t.n && !t.exported);
-    if (old.length && !(await ask('내보내지 않은 사진', `지난 조사일 사진을 아직 내보내지 않았습니다.\n${old.map(([d, t]) => `${d} · ${t.n}장`).join('\n')}\n\n폰을 잃어버리거나 브라우저 자료가 지워지면 사라집니다. [취소]를 누르면 내보내기 화면으로 갑니다.`, '그냥 시작'))) { renderSet(); openSheet('shSet'); return; } }
+  { const old = photoDates().filter(d => d < todayLocal()).map(d => [d, dayStat(d)]).filter(([, t]) => t.un);
+    if (old.length && !(await ask('내보내지 않은 사진', `지난 조사일 사진을 아직 내보내지 않았습니다.\n${old.map(([d, t]) => `${d} · ${t.un}장`).join('\n')}\n\n폰을 잃어버리거나 브라우저 자료가 지워지면 사라집니다. [취소]를 누르면 내보내기 화면으로 갑니다.`, '그냥 시작'))) { renderSet(); openSheet('shSet'); return; } }
   await stoRefresh();
   if (STO.free != null && STO.free < STO_MIN && !(await ask('저장공간 부족', `이 폰에 남은 저장공간이 약 ${fmtGB(STO.free)}입니다.\n사진 1장 약 0.4MB — 약 ${Math.floor(STO.free / 4e5)}장 더 찍을 수 있습니다.\n먼저 내보내고 [폰에서 정리]하는 것이 안전합니다.`, '그래도 시작'))) { renderSet(); openSheet('shSet'); return; }
   if (!GW.ready && !(await ask('GPS 예열 중', `GPS를 잡은 지 얼마 안 돼 위치 오차가 큽니다 (남은 약 ${gWarmLeft()}초).\n그 자리에서 잠깐 기다렸다 시작하면 첫 사진들 위치가 정확해집니다. 준비되면 진동과 함께 알려 드립니다.\n\n[취소] = 기다리기`, '그냥 시작'))) { toast('GPS 예열 중 — 준비되면 알려 드립니다', 3000); return; }
@@ -1617,7 +1618,7 @@ async function stoRefresh() {
   STO.at = Date.now();
   if (STO.free != null && STO.free < STO_MIN && !STO.warned) { STO.warned = true; toast(`저장공간 ${fmtGB(STO.free)} 남음 — 오늘 자료를 내보내고 [폰에서 정리]하세요`, 6000); vibe([80, 60, 80]); }
 }
-function unexported() { const ids = new Set(S.sess.filter(s => !s.exportedAt).map(s => s.id)); return S.shots.filter(x => !x.del && ids.has(x.sessId)).length; }
+function unexported() { const ids = new Set(S.sess.filter(s => !sessExp(s)).map(s => s.id)); return S.shots.filter(x => !x.del && ids.has(x.sessId)).length; }
 function updCamHdr() {
   if (!CAM.sess || !stack.includes('shCam')) return;
   if (Date.now() - STO.at > 60000) stoRefresh().then(updCamHdr);
@@ -1655,11 +1656,14 @@ async function drawShots() {
 }
 
 /* 내보내기: 날짜별 ZIP 자료 묶음 */
+const sessExp = s => !!(s && (s.dlN || s.shN || s.exportedAt));   // 다운로드·공유 1회 이상
+const sessPh = id => S.shots.filter(x => x.sessId === id && !x.del).length;
 function photoDates() { return [...new Set(S.sess.map(s => s.date))].sort().reverse(); }
 function dayStat(date) {
   const ss = S.sess.filter(s => s.date === date), ids = new Set(ss.map(s => s.id));
   const sh = S.shots.filter(x => ids.has(x.sessId) && !x.del);
-  return { ss, sh, n: sh.length, pend: sh.filter(x => x.label === '').length, bytes: sh.reduce((a, x) => a + (x.bytes || 0), 0), open: ss.filter(s => !s.endAt).length, exported: ss.length && ss.every(s => s.exportedAt) };
+  const un = sh.filter(x => { const s = ss.find(y => y.id === x.sessId); return !sessExp(s); }).length;   // v0.2.30: 사진 0장 구간은 세지 않음
+  return { ss, sh, n: sh.length, un, pend: sh.filter(x => x.label === '').length, bytes: sh.reduce((a, x) => a + (x.bytes || 0), 0), open: ss.filter(s => !s.endAt).length, exported: !un };
 }
 /* 정리(삭제) 대기: 그 날짜의 마지막 촬영·구간 종료 뒤 PURGE_WAIT_H 시간이 지나야 폰에서 지울 수 있음 (v0.2.12) */
 const PURGE_WAIT_H = 0;   // 0 = 대기 없음 (v0.2.13)
@@ -1741,6 +1745,7 @@ async function purgeDay(date) {
     ? `${date} 자료(구간 ${st.ss.length} · 사진 ${st.n}장)를 이 폰에서 지웁니다.\nPC에 옮긴 ZIP이 열리는지 확인했나요?`
     : `⚠ ${date} 자료는 아직 내보내지 않았습니다.\n구간 ${st.ss.length} · 사진 ${st.n}장을 이 폰에서 지우면 어디에도 남지 않습니다.\n\n잘못 조사한 자료라서 버리는 것이 맞나요?`, '다음', true))) return;
   if (!(await ask('정말 지울까요?', '되돌릴 수 없습니다.', '지우기', true))) return;
+  { const pz = lsGet(K_PGP, {}); for (const s of st.ss) for (const k of sessKeys(s)) pz[k] = 1; lsPut(K_PGP, pz); }   // v0.2.30
   for (const s of st.ss) {
     for (const x of S.shots.filter(y => y.sessId === s.id)) { await dbDel('shotimg', x.id).catch(() => {}); await dbDel('shot', x.id).catch(() => {}); }
     await delIdx('trk', 'sessId', s.id); await delIdx('evt', 'sessId', s.id); await dbDel('sess', s.id);
@@ -1748,6 +1753,41 @@ async function purgeDay(date) {
   const gone = new Set(st.ss.map(s => s.id));
   S.sess = S.sess.filter(s => !gone.has(s.id)); S.shots = S.shots.filter(x => !gone.has(x.sessId));
   toast('정리했습니다'); renderSet(); drawShots();
+}
+
+/* v0.2.30: 구간 하나만 지우기 (잘못 눌러 시작한 구간 등). 촬영 중인 구간은 [조사 끝] 뒤에 */
+function sessKeys(s) {   // 이 구간이 진행 현황에 보탠 키
+  const ks = new Set(), pre = `${s.roundDate || s.date}|${s.band}|${s.roundNo}|`, dec = (s.blkAll || []).length;
+  (s.blkAll || []).forEach(b => ks.add(pre + b));
+  for (const x of S.shots) if (x.sessId === s.id) { const b = x.blk || (dec ? '' : pgBlkOf(x)); if (b) ks.add(pre + b); }
+  const c = typeof PG_TR !== 'undefined' && PG_TR.get(s.id); if (c && !dec) for (const b in c.dist) ks.add(pre + b);
+  return ks;
+}
+async function delSess(id) {
+  const s = S.sess.find(x => x.id === id); if (!s) return;
+  if (CAM.sess && CAM.sess.id === id) { toast('촬영 중인 구간입니다. 먼저 [조사 끝]을 누르세요'); return; }
+  const n = sessPh(id), nm = `구간 ${s.no || ''} (${(s.startLocal || '').slice(5, 16).replace('-', '/')}${(s.blkAll || []).length ? ' · 블록 ' + s.blkAll.join('·') : ''})`;
+  const msg = !n ? `${nm}\n사진 0장입니다. 잘못 시작한 구간이면 지워도 됩니다.`
+    : sessExp(s) ? `${nm}\n사진 ${n}장 · 다운로드 ${s.dlN || 0}회 · 공유 ${s.shN || 0}회\nPC에 옮긴 ZIP이 열리는지 확인했나요?`
+    : `⚠ ${nm}\n사진 ${n}장을 아직 내보내지 않았습니다.\n지우면 어디에도 남지 않습니다.\n\n잘못 조사한 자료라서 버리는 것이 맞나요?`;
+  if (!(await ask('이 구간만 지우기', msg, '다음', true))) return;
+  if (n && !(await ask('정말 지울까요?', '되돌릴 수 없습니다.', '지우기', true))) return;
+  const ks = sessKeys(s);
+  for (const x of S.shots.filter(y => y.sessId === id)) { await dbDel('shotimg', x.id).catch(() => {}); await dbDel('shot', x.id).catch(() => {}); }
+  await delIdx('trk', 'sessId', id); await delIdx('evt', 'sessId', id); await dbDel('sess', id);
+  S.sess = S.sess.filter(x => x.id !== id); S.shots = S.shots.filter(x => x.sessId !== id);
+  if (typeof PG_TR !== 'undefined') PG_TR.delete(id);
+  if (PG) {   // 이 구간에만 있던 진행 현황 줄은 시트에서도 지움 (폰에서 정리한 날짜의 줄·직접 고친 줄은 그대로)
+    const loc = pgLocal(), pz = lsGet(K_PGP, {}); let ch = 0;
+    for (const k of ks) {
+      if (loc.has(k) || pz[k] || PG.ov[k]) continue;
+      if (PG.sent[k] != null) { PG.q[k] = { k, b: k.split('|')[3], s: '', ns: '', t: nowLocal(), kd: '', nm: '', tmp: '', lat: '', lon: '', g: 'DEL', del: 1 }; ch = 1; }
+      else if (PG.q[k]) { delete PG.q[k]; ch = 1; }
+    }
+    if (ch) { lsPut(K_PGQ, PG.q); pgTick(true); }
+    pgRedraw();
+  }
+  toast(`${nm} 지웠습니다`); renderSet(); drawShots(); renderFabs(); updRoundBtn();
 }
 
 /* 목록 */
@@ -1766,13 +1806,13 @@ function photoSetHtml() {
   if (Date.now() - STO.at > 10000) stoRefresh().then(() => { if (stack.includes('shSet') && S.cfg.role === 'photo') renderSet(); });
   const ds = photoDates(), shr = canShareZip();
   const cntTxt = s => `다운로드 ${s.dlN || 0}회 · 공유 ${s.shN || 0}회`;
-  const never = s => !(s.dlN || s.shN || s.exportedAt);
+  const never = s => !sessExp(s) && sessPh(s.id) > 0;   // v0.2.30: 사진 0장은 '안 내보냄'이 아님
   const hm = t => esc(String(t || '').slice(5, 16).replace('-', '/'));
   const btns = (k, v, small) => `<button class="btn sm p" data-ex="${k}" data-k="${esc(v)}"${small ? ' style="padding:6px 9px"' : ''}>다운로드</button>${shr ? `<button class="btn sm" data-ex="${k}" data-k="${esc(v)}" data-share="1"${small ? ' style="padding:6px 9px"' : ''}>공유</button>` : ''}`;
   const sessRow = s => { const st = dayStat(s.date), sh = st.sh.filter(x => x.sessId === s.id), pend = sh.filter(x => x.label === '').length;
     return `<div class="ex-s ${never(s) ? 'no' : 'ok'}"><div class="m"><div class="a">구간 ${s.no || ''}${(s.blkAll || []).length ? ` · 블록 ${esc(s.blkAll.map(b => b + (s.blkDone && s.blkDone[b] === false ? '(남음)' : '')).join('·'))}` : ''} <small>${esc((s.startLocal || '').slice(11, 16))}~${s.endAt ? esc((s.endLocal || '').slice(11, 16)) : ''}</small>${s.endAt ? '' : ' <b style="color:#b45309">진행중</b>'}</div>
-      <div class="b">사진 ${sh.length}장${pend ? ` · 미지정 ${pend}` : ''} · <span class="cnt">${cntTxt(s)}</span>${s.dlAt || s.shAt ? ` · 마지막 ${hm((s.dlAt || '') > (s.shAt || '') ? s.dlAt : s.shAt)}` : (s.exportedAt ? ` · 내보냄 ${hm(s.exportedAt)}` : ' · <b style="color:#b91c1c">아직 안 내보냄</b>')}</div></div>
-      <div class="ex-b">${s.endAt ? btns('sess', s.id, true) : ''}</div></div>`; };
+      <div class="b">${!sh.length ? '사진 0장 · 내보낼 것 없음' : `사진 ${sh.length}장${pend ? ` · 미지정 ${pend}` : ''} · <span class="cnt">${cntTxt(s)}</span>${s.dlAt || s.shAt ? ` · 마지막 ${hm((s.dlAt || '') > (s.shAt || '') ? s.dlAt : s.shAt)}` : (s.exportedAt ? ` · 내보냄 ${hm(s.exportedAt)}` : ' · <b style="color:#b91c1c">아직 안 내보냄</b>')}`}</div></div>
+      <div class="ex-b">${s.endAt && sh.length ? btns('sess', s.id, true) : ''}${CAM.sess && CAM.sess.id === s.id ? '' : `<button class="btn sm d" data-dels="${esc(s.id)}" style="padding:6px 9px">지우기</button>`}</div></div>`; };
   const allN = S.sess.length, allNever = S.sess.filter(never).length, allPh = S.shots.filter(x => !x.del).length;
   return `<div class="card"><h4>📦 사진조사 자료 묶음 (ZIP)</h4>
     <div class="note">ZIP이 원본 자료입니다(사진·궤적·지정 기록 포함). <b>전체 한 번에</b>, <b>날짜별</b>, 또는 <b>끝난 구간(조사)마다 따로</b> 내보낼 수 있습니다. 구간마다 다운로드·공유한 횟수가 남아서, 무엇을 받았는지 구분할 수 있습니다.<br>사진은 폰 갤러리가 아니라 <b>이 앱 저장소</b>에 있습니다. 크롬 '사이트 데이터 삭제'를 하면 내보내지 않은 사진이 사라집니다.</div>
@@ -1787,6 +1827,7 @@ function photoSetHtml() {
 function bindPhotoSet() {
   document.querySelectorAll('[data-ex]').forEach(b => b.onclick = async () => { if (b.disabled) return; document.querySelectorAll('[data-ex]').forEach(x => x.disabled = true); try { await exportSet(b.dataset.ex, b.dataset.k, b.dataset.share ? 'share' : 'dl'); } finally { document.querySelectorAll('[data-ex]').forEach(x => x.disabled = false); } });
   document.querySelectorAll('[data-pgd]').forEach(b => b.onclick = () => purgeDay(b.dataset.pgd));
+  document.querySelectorAll('[data-dels]').forEach(b => b.onclick = () => delSess(b.dataset.dels));
 }
 
 /* 버튼 연결 */
@@ -2040,7 +2081,7 @@ $('gStart').onclick = async () => {
    - 폰에서 [정리]로 지운 날짜는 시트에서 지우지 않음. 시트 웹 앱이 주차실태용(app=silte)인지 확인되기 전에는 보내지도 받지도 않음
    - 지도: 조사 전체 기간. 주간 조사완료 아쿠아 #85CED1 · 야간 조사완료 코랄 #FF9E80 · 찍는 중 빨간 점선 테두리, 블록 번호 밑에 조사원 번호 */
 const PG_URL0 = 'https://script.google.com/macros/s/AKfycbybtsRWFQosMIF_Mxtgwvr3b0hpwxkbvu6Co4oF3DjlIiowO7FCYDJP8MFtcDr9QQs2/exec', PG_TOK = 'gsp26-prog', PG_APP = 'silte';
-const K_PG = 'pkf_pg_cache', K_PGQ = 'pkf_pg_q', K_PGS = 'pkf_pg_sent', K_PGV = 'pkf_pg_view', K_PGOK = 'pkf_pg_srvok', K_PGOV = 'pkf_pg_ov';
+const K_PG = 'pkf_pg_cache', K_PGQ = 'pkf_pg_q', K_PGS = 'pkf_pg_sent', K_PGV = 'pkf_pg_view', K_PGOK = 'pkf_pg_srvok', K_PGOV = 'pkf_pg_ov', K_PGP = 'pkf_pg_purged';
 const PGA = { N: 5, M: 100, D: 15, ACC: 25 };   // v0.2.26 자동 판정 기준
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
 const lsPut = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };

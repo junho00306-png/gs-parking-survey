@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1e3a8a">
-<title>주차실태 현장조사 v0.2.28 배포본 2026-12-10</title>
+<title>주차실태 현장조사 v0.2.29 배포본 2026-12-10</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
@@ -166,6 +166,7 @@ table.sum th{background:var(--g1);font-weight:700}
 .bk-c button.cont{border-color:#d97706}
 .bk-e{border:1px solid var(--g2);border-radius:10px;padding:8px 10px;margin:6px 0}
 .bk-e .opts button.on.dn{background:var(--gr);border-color:var(--gr)}.bk-e .opts button.on.rm{background:#d97706;border-color:#d97706}
+#camBlk.off{background:#d97706;border-color:#d97706;color:#fff}
 #camBlk{max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .camh{display:flex;align-items:center;gap:6px;padding:8px 10px;background:#0b1220;flex-shrink:0}
 .camh .grow{min-width:0}
@@ -246,7 +247,7 @@ table.sum th{background:var(--g1);font-weight:700}
 <body>
 <div id="app">
   <div id="hdr">
-    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.28</span></div>
+    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.29</span></div>
     <span class="chip" id="gpsChip">GPS 대기</span>
   </div>
   <div id="bar">
@@ -355,6 +356,7 @@ table.sum th{background:var(--g1);font-weight:700}
    - 자료는 이 기기 브라우저(IndexedDB)에만 저장. 외부 전송 없음.
    - v0.2.27: 진행 현황 주고받기를 시설앱 v63과 같게(사용자 결정 — 블록은 조사원별로 배정돼 겹치지 않음, 했는지 확인용). 1분마다 받기 없앰. 받기 = [👥] 켤 때·[👥] 창 열 때·앱 열 때(켜져 있으면). 조사 중에는 폰에 모아 두고 조사끝에 한꺼번에 보냄, 조사 밖에서는 화면 복귀·인터넷 재연결 때 보내기만. 받기는 since=마지막 now로 바뀐 줄만 받아 합침(옛 스크립트면 전체 교체). [👥] 창에서 직접 고친 것은 바로 보냄.
    - v0.2.28: 회차 자동(조사일·주간/야간을 조사 시작 시각으로 정함, 0~7시는 전날 야간). [📷 조사 시작] 때 조사할 블록을 고름(여러 개 가능, 조사 중 [블록] 버튼으로 바꿈) → 사진마다 '조사블록'. [조사 끝] 때 블록마다 다 끝남/남음(다음 구간에서 이어서). 진행 현황은 고른 블록·다 끝남 기준. ZIP 끝에 칸 추가: sessions.csv 조사블록·블록완료, photos.csv 조사블록
+   - v0.2.29: 고른 블록 밖 알림 — 고르지 않은 블록 안쪽(경계 15m 넘게, GPS ±25m 이내)에서 사진 3장이 연달아 찍히면 진동·안내 + [블록] 버튼이 주황색 '⚠ 지금 블록 N · 바꾸기'. 촬영은 막지 않음. 이미 찍은 사진은 옮기지 않음(사무실 데이터종합에서 담당자가 판단해 고침). events.csv 종류 blkWarn
    - v0.2.26: 진행 현황 자동 판정(블록에서 사진 5장 이상 또는 경계 15m 안쪽으로 100m 이상 걸음 — 경계 도로 GPS 오차 거름). [👥] 창에서 내 블록마다 자동·조사완료·미조사 직접 수정, 사진 없는 블록 넣기(시트 종류 칸 수동). 관리자 노트북 화면에서 고친 것도 따라감.
    - v0.2.25: 진행 현황 지도를 지금 회차·오늘만이 아니라 조사 전체 기간으로(다른 조사원이 예전에 찍은 블록도 보임). 사무실 ZIP으로 시트 채움(parking-tools\progress-sheet\zip2sheet_silte.py).
    - v0.2.24: 진행 현황 공유(시설앱 v54~v59와 같은 구글 시트 웹 앱, app=silte → 주차실태진행 탭). 회차·블록마다 사진을 찍은 조사원·주간/야간·찍는 중/끝남·마지막 촬영 시각만 보냄(이름·연락처·사진·차량·장수 안 보냄). 상단 [👥] 켜기/끄기, 블록 칠(주간 아쿠아·야간 코랄, 찍는 중 빨간 점선), 블록 번호 옆 조사원 번호, 들어간 블록을 다른 조사원이 이미 찍었으면 알림.
@@ -372,7 +374,7 @@ table.sum th{background:var(--g1);font-weight:700}
    - v0.2.11: 흔들림 적은 순간 촬영 — 셔터 뒤 최대 0.3초 동안 자이로로 폰 흔들림을 보고 가장 안정된 화면을 저장.
    - v0.2.8: 사진조사 전용. 주차시설·안전 조사는 별도 앱(광산구 주차시설조사), 직접입력 수요조사 화면은 뺌(예전 기록은 보관·내보내기 가능).
    ========================================================= */
-const APP = { name: 'pk-field', ver: '0.2.28', schema: 2 };
+const APP = { name: 'pk-field', ver: '0.2.29', schema: 2 };
 const SRC_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;   // 배포용 파일을 만들 때 쓰는 앱 원본
 /* 배포본 키 가림: 파일을 메모장으로 열었을 때 키가 그대로 보이지 않게 하는 정도(보안 장치 아님 — 지도 요청 주소에는 키가 실림) */
 function obf(t) { const s = Math.random().toString(36).slice(2, 10); const d = Array.from(t, (c, i) => c.charCodeAt(0) ^ s.charCodeAt(i % s.length)); return btoa(JSON.stringify({ s, d })); }
@@ -1099,11 +1101,25 @@ async function camBlkChg() {
   const s = CAM.sess; if (!s) return;
   const r = await startPick('chg', s); if (!r) return;
   const old = (s.blocks || []).join('·');
-  s.blocks = r.blocks; s.blkAll = [...new Set((s.blkAll || []).concat(r.blocks))];
+  s.blocks = r.blocks; s.blkAll = [...new Set((s.blkAll || []).concat(r.blocks))]; CAM.off = null;
   await safePut('sess', s); evt('blocks', { from: old, to: s.blocks.join('·') });
   toast(`조사 블록: ${s.blocks.join('·')}`); renderCam(); if (PG) pgScan();
 }
 $('camBlk').onclick = camBlkChg;
+/* v0.2.29: 고른 블록 밖 알림 — 고르지 않은 블록 안쪽(경계 BO.D m 넘게)에서 BO.N장 연달아 찍으면 알림. 막지 않음, 사진도 옮기지 않음(사무실에서 판단) */
+const BO = { N: 3, D: 15, ACC: 25, RE: 5 * 60000 };
+function blkOffChk(s, sh) {
+  if (!(s.blocks || []).length) { CAM.off = null; return; }
+  const gb = sh.lat == null || sh.acc == null || sh.acc > BO.ACC ? null : blkAt(sh.lat, sh.lng), id = gb ? String(gb.block_id) : '';
+  if (!id || s.blocks.includes(id) || pgEdge(sh.lat, sh.lng, id) < BO.D) { if (!id || s.blocks.includes(id)) CAM.off = null; return; }   // 경계 근처는 판단 안 함(세지도 끊지도 않음)
+  if (!CAM.off || CAM.off.b !== id) CAM.off = { b: id, n: 0, warned: CAM.off && CAM.off.b === id ? CAM.off.warned : 0 };
+  CAM.off.n++;
+  if (CAM.off.n >= BO.N && Date.now() - (CAM.offAt && CAM.offAt[id] || 0) > BO.RE) {
+    (CAM.offAt = CAM.offAt || {})[id] = Date.now(); vibe([120, 80, 120, 80, 120]);
+    toast(`⚠ 지금 블록 ${id} 안쪽에서 ${CAM.off.n}장째 — 블록을 옮겼으면 위 [⚠ 블록] 버튼으로 바꾸세요`, 6000);
+    evt('blkWarn', { sel: s.blocks.join('·'), gps: id, n: CAM.off.n, photo: sh.id });
+  }
+}
 /* 조사 끝: 블록마다 다 끝남 / 남음 */
 let EN = null;
 function endPick(s) {
@@ -1143,7 +1159,7 @@ async function camStart() {
   const s = { id: `${S.cfg.sid}-${dc}-${pad(no)}`, no, date, roundId: r.id, band: r.band, roundNo: r.no, roundDate: r.date, startAt: Date.now(), startLocal: nowLocal(), endAt: null, endLocal: '',
     sid: S.cfg.sid, surveyor: S.cfg.name, dev: DEV_ID, startBlock: b ? b.block_id : '', n: 0, g: 0, exportedAt: '', blocks: pk.blocks, blkAll: pk.blocks.slice(), blkDone: {} };
   if (!(await safePut('sess', s))) return;
-  S.sess.push(s); CAM.sess = s; CAM.excl.clear(); CAM.trkN = 0;
+  S.sess.push(s); CAM.sess = s; CAM.excl.clear(); CAM.trkN = 0; CAM.off = null;
   S.activeRound = r.id; await kvSet('activeRound', r.id); updRoundBtn(); pgRedraw();
   evt('start', { round: roundLabel(r), block: s.startBlock, blocks: s.blocks.join('·'), gpsAcc: gps ? gps.acc : null });
   openSheet('shCam'); await camOpen(); wakeOn(); renderCam();
@@ -1463,6 +1479,7 @@ async function shoot() {
       shake: st.w == null ? null : +st.w.toFixed(1), shakeWait: st.ms,
       torch: CAM.torch ? 1 : 0, sharp: st.sharp, bright: st.bright, expMs: EXP.ms || null, roll: STB.roll == null ? null : Math.round(STB.roll), nCand: st.n };   // v0.2.21
     sh.blk = shotBlk(s, sh.lat, sh.lng);   // v0.2.28 조사블록 (블록을 안 골랐으면 빈칸)
+    blkOffChk(s, sh);
     sh.qw = qWarn(sh);   // 저장 순간 회전 속도(°/초, 자이로 없으면 null)·셔터 뒤 기다린 시간(ms)
     const s2 = { ...s, n: seq };
     if (!(await safeMany([['shotimg', { id, blob }], ['shot', sh], ['sess', s2]]))) return;
@@ -1549,7 +1566,9 @@ function renderCam() {
   st.querySelectorAll('.th').forEach(el => el.onclick = () => { CAM.sel = CAM.sel === el.dataset.id ? null : el.dataset.id; renderCam(); });
   st.scrollLeft = st.scrollWidth;
   $('camSess').textContent = `${s.band} ${s.roundNo}회차 · 사진 ${all.length}${pend.length ? ' · 미지정 ' + pend.length : ''}`;
-  $('camBlk').textContent = (s.blocks || []).length ? `블록 ${s.blocks.join('·')} ▾` : '블록 고르기';
+  const off = CAM.off && CAM.off.n >= BO.N && (s.blocks || []).length && !s.blocks.includes(CAM.off.b) ? CAM.off.b : '';
+  $('camBlk').textContent = off ? `⚠ 지금 블록 ${off} · 바꾸기` : (s.blocks || []).length ? `블록 ${s.blocks.join('·')} ▾` : '블록 고르기';
+  $('camBlk').classList.toggle('off', !!off);
   updCamHdr();
 }
 /* ===== 미지정 모아보기 (v0.2.18) =====

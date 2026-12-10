@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1e3a8a">
-<title>주차실태 현장조사 v0.2.30 배포본 2026-12-10</title>
+<title>주차실태 현장조사 v0.2.31 배포본 2026-12-11</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
@@ -39,7 +39,7 @@ html,body{height:100%;font-family:-apple-system,"Noto Sans KR","Malgun Gothic",s
 .enfP .k{font-weight:800}
 .enfP .n{margin-top:5px;padding:5px 7px;border-radius:6px;background:#fef3c7;color:#78350f;font-size:12px}
 #mapWrap{position:relative;flex:1;min-height:0;display:flex}
-#mapCmp{position:absolute;right:10px;top:88px;z-index:900;width:46px;height:46px;border-radius:50%;border:1px solid #c9d7dd;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+#mapCmp{position:absolute;right:10px;top:108px;z-index:900;width:46px;height:46px;border-radius:50%;border:1px solid #c9d7dd;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
 #mapCmp svg{transition:transform .08s linear}
 #locBtn{position:absolute;left:10px;bottom:12px;z-index:900;width:44px;height:44px;border-radius:22px;border:0;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3);font-size:20px}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:2000;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.25);display:none;flex-direction:column;max-height:100dvh}
@@ -247,7 +247,7 @@ table.sum th{background:var(--g1);font-weight:700}
 <body>
 <div id="app">
   <div id="hdr">
-    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.30</span></div>
+    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.31</span></div>
     <span class="chip" id="gpsChip">GPS 대기</span>
   </div>
   <div id="bar">
@@ -358,6 +358,7 @@ table.sum th{background:var(--g1);font-weight:700}
    - v0.2.28: 회차 자동(조사일·주간/야간을 조사 시작 시각으로 정함, 0~7시는 전날 야간). [📷 조사 시작] 때 조사할 블록을 고름(여러 개 가능, 조사 중 [블록] 버튼으로 바꿈) → 사진마다 '조사블록'. [조사 끝] 때 블록마다 다 끝남/남음(다음 구간에서 이어서). 진행 현황은 고른 블록·다 끝남 기준. ZIP 끝에 칸 추가: sessions.csv 조사블록·블록완료, photos.csv 조사블록
    - v0.2.29: 고른 블록 밖 알림 — 고르지 않은 블록 안쪽(경계 15m 넘게, GPS ±25m 이내)에서 사진 3장이 연달아 찍히면 진동·안내 + [블록] 버튼이 주황색 '⚠ 지금 블록 N · 바꾸기'. 촬영은 막지 않음. 이미 찍은 사진은 옮기지 않음(사무실 데이터종합에서 담당자가 판단해 고침). events.csv 종류 blkWarn
    - v0.2.30: [설정·백업]에서 구간 하나만 골라 지우기([이 구간 지우기], 촬영 중인 구간 빼고, 진행중이어도 됨). 사진 0장 구간은 '내보내지 않음'으로 세지 않음 → 잘못 눌러 시작한 빈 구간 때문에 '내보내지 않은 사진' 안내가 뜨지 않음. 다운로드·공유를 1회 이상 한 구간은 내보낸 것으로 봄. 지운 구간에만 있던 진행 현황 줄은 시트에서도 지움(폰에서 정리한 날짜의 줄은 그대로)
+   - v0.2.31: 지도 나침반 단추를 20px 아래로(확대·축소 버튼과 겹쳐 보이던 것)
    - v0.2.26: 진행 현황 자동 판정(블록에서 사진 5장 이상 또는 경계 15m 안쪽으로 100m 이상 걸음 — 경계 도로 GPS 오차 거름). [👥] 창에서 내 블록마다 자동·조사완료·미조사 직접 수정, 사진 없는 블록 넣기(시트 종류 칸 수동). 관리자 노트북 화면에서 고친 것도 따라감.
    - v0.2.25: 진행 현황 지도를 지금 회차·오늘만이 아니라 조사 전체 기간으로(다른 조사원이 예전에 찍은 블록도 보임). 사무실 ZIP으로 시트 채움(parking-tools\progress-sheet\zip2sheet_silte.py).
    - v0.2.24: 진행 현황 공유(시설앱 v54~v59와 같은 구글 시트 웹 앱, app=silte → 주차실태진행 탭). 회차·블록마다 사진을 찍은 조사원·주간/야간·찍는 중/끝남·마지막 촬영 시각만 보냄(이름·연락처·사진·차량·장수 안 보냄). 상단 [👥] 켜기/끄기, 블록 칠(주간 아쿠아·야간 코랄, 찍는 중 빨간 점선), 블록 번호 옆 조사원 번호, 들어간 블록을 다른 조사원이 이미 찍었으면 알림.
@@ -375,7 +376,7 @@ table.sum th{background:var(--g1);font-weight:700}
    - v0.2.11: 흔들림 적은 순간 촬영 — 셔터 뒤 최대 0.3초 동안 자이로로 폰 흔들림을 보고 가장 안정된 화면을 저장.
    - v0.2.8: 사진조사 전용. 주차시설·안전 조사는 별도 앱(광산구 주차시설조사), 직접입력 수요조사 화면은 뺌(예전 기록은 보관·내보내기 가능).
    ========================================================= */
-const APP = { name: 'pk-field', ver: '0.2.30', schema: 2 };
+const APP = { name: 'pk-field', ver: '0.2.31', schema: 2 };
 const SRC_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;   // 배포용 파일을 만들 때 쓰는 앱 원본
 /* 배포본 키 가림: 파일을 메모장으로 열었을 때 키가 그대로 보이지 않게 하는 정도(보안 장치 아님 — 지도 요청 주소에는 키가 실림) */
 function obf(t) { const s = Math.random().toString(36).slice(2, 10); const d = Array.from(t, (c, i) => c.charCodeAt(0) ^ s.charCodeAt(i % s.length)); return btoa(JSON.stringify({ s, d })); }

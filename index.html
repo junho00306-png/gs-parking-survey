@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1e3a8a">
-<title>주차실태 현장조사 v0.2.31 배포본 2026-12-11</title>
+<title>주차실태 현장조사 v0.2.32 배포본 2026-12-12</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
@@ -247,7 +247,7 @@ table.sum th{background:var(--g1);font-weight:700}
 <body>
 <div id="app">
   <div id="hdr">
-    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.31</span></div>
+    <div class="t">주차실태 현장조사 <span style="opacity:.7;font-weight:500">v0.2.32</span></div>
     <span class="chip" id="gpsChip">GPS 대기</span>
   </div>
   <div id="bar">
@@ -358,6 +358,7 @@ table.sum th{background:var(--g1);font-weight:700}
    - v0.2.28: 회차 자동(조사일·주간/야간을 조사 시작 시각으로 정함, 0~7시는 전날 야간). [📷 조사 시작] 때 조사할 블록을 고름(여러 개 가능, 조사 중 [블록] 버튼으로 바꿈) → 사진마다 '조사블록'. [조사 끝] 때 블록마다 다 끝남/남음(다음 구간에서 이어서). 진행 현황은 고른 블록·다 끝남 기준. ZIP 끝에 칸 추가: sessions.csv 조사블록·블록완료, photos.csv 조사블록
    - v0.2.29: 고른 블록 밖 알림 — 고르지 않은 블록 안쪽(경계 15m 넘게, GPS ±25m 이내)에서 사진 3장이 연달아 찍히면 진동·안내 + [블록] 버튼이 주황색 '⚠ 지금 블록 N · 바꾸기'. 촬영은 막지 않음. 이미 찍은 사진은 옮기지 않음(사무실 데이터종합에서 담당자가 판단해 고침). events.csv 종류 blkWarn
    - v0.2.30: [설정·백업]에서 구간 하나만 골라 지우기([이 구간 지우기], 촬영 중인 구간 빼고, 진행중이어도 됨). 사진 0장 구간은 '내보내지 않음'으로 세지 않음 → 잘못 눌러 시작한 빈 구간 때문에 '내보내지 않은 사진' 안내가 뜨지 않음. 다운로드·공유를 1회 이상 한 구간은 내보낸 것으로 봄. 지운 구간에만 있던 진행 현황 줄은 시트에서도 지움(폰에서 정리한 날짜의 줄은 그대로)
+   - v0.2.32: 진행 현황은 다운로드·공유를 1번 이상 한 구간만 올림(조사 시작·끝만으로는 지도에 안 나옴). 내보내면 바로 올림
    - v0.2.31: 지도 나침반 단추를 20px 아래로(확대·축소 버튼과 겹쳐 보이던 것)
    - v0.2.26: 진행 현황 자동 판정(블록에서 사진 5장 이상 또는 경계 15m 안쪽으로 100m 이상 걸음 — 경계 도로 GPS 오차 거름). [👥] 창에서 내 블록마다 자동·조사완료·미조사 직접 수정, 사진 없는 블록 넣기(시트 종류 칸 수동). 관리자 노트북 화면에서 고친 것도 따라감.
    - v0.2.25: 진행 현황 지도를 지금 회차·오늘만이 아니라 조사 전체 기간으로(다른 조사원이 예전에 찍은 블록도 보임). 사무실 ZIP으로 시트 채움(parking-tools\progress-sheet\zip2sheet_silte.py).
@@ -376,7 +377,7 @@ table.sum th{background:var(--g1);font-weight:700}
    - v0.2.11: 흔들림 적은 순간 촬영 — 셔터 뒤 최대 0.3초 동안 자이로로 폰 흔들림을 보고 가장 안정된 화면을 저장.
    - v0.2.8: 사진조사 전용. 주차시설·안전 조사는 별도 앱(광산구 주차시설조사), 직접입력 수요조사 화면은 뺌(예전 기록은 보관·내보내기 가능).
    ========================================================= */
-const APP = { name: 'pk-field', ver: '0.2.31', schema: 2 };
+const APP = { name: 'pk-field', ver: '0.2.32', schema: 2 };
 const SRC_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;   // 배포용 파일을 만들 때 쓰는 앱 원본
 /* 배포본 키 가림: 파일을 메모장으로 열었을 때 키가 그대로 보이지 않게 하는 정도(보안 장치 아님 — 지도 요청 주소에는 키가 실림) */
 function obf(t) { const s = Math.random().toString(36).slice(2, 10); const d = Array.from(t, (c, i) => c.charCodeAt(0) ^ s.charCodeAt(i % s.length)); return btoa(JSON.stringify({ s, d })); }
@@ -1733,6 +1734,7 @@ async function exportSet(kind, key, how) {
   }
   const at = nowLocal();
   await safeMany(ss.map(s => { s.exportedAt = at; if (how === 'share') { s.shN = (s.shN || 0) + 1; s.shAt = at; } else { s.dlN = (s.dlN || 0) + 1; s.dlAt = at; } return ['sess', s]; }));
+  if (PG) pgScan().then(() => pgTick(true));   // v0.2.32: 내보내면 진행 현황에 바로 올림
   evt(how === 'share' ? 'share' : 'export', { scope: kind, key: kind === 'all' ? '' : key, file: name, photos: man.counts.photos });
   await ask(how === 'share' ? '공유했습니다' : '내보냈습니다', `${name}\n${(blob.size / 1048576).toFixed(1)}MB · 구간 ${ss.length}개 · 사진 ${man.counts.photos}장${miss ? `\n⚠ 사진 파일 ${miss}장을 찾지 못했습니다` : ''}\n\n${how === 'share' ? '공유한 앱에서 잘 받았는지 확인하세요. 폰에는 파일이 남지 않습니다.' : '폰의 [다운로드] 폴더에 저장됩니다. 케이블로 PC에 옮기거나 크롬 ⋮ > 다운로드에서 공유한 뒤, 파일이 열리는지 확인하고 나서 폰 자료를 정리하세요.'}`, '확인');
   renderSet();
@@ -2131,7 +2133,8 @@ function pgLocal() {   // 이 기기 자료(+내 직접 수정) → 키별 상�
   const get = (s, b) => {
     const k = `${s.roundDate || s.date}|${s.band}|${s.roundNo}|${b}`;
     let o = raw.get(k); if (!o) raw.set(k, o = { k, b, band: s.band, open: false, t: '', n: 0, m: 0, nm: pgKeyNm(k) });
-    if (!s.endAt) o.open = true; return o;
+    if (!sessExp(s)) { o.unx = true; return {}; }   // v0.2.32: 다운로드·공유 전 구간은 세지 않음
+    o.ex = true; if (!s.endAt) o.open = true; return o;
   };
   for (const x of S.shots) {
     const s = sById.get(x.sessId); if (!s) continue;
@@ -2139,10 +2142,10 @@ function pgLocal() {   // 이 기기 자료(+내 직접 수정) → 키별 상�
     const o = get(s, b); if (x.del) continue;
     o.n++; if (x.tl > o.t) o.t = x.tl;
   }
-  for (const s of S.sess) { if (!(s.blkAll || []).length) continue; for (const b of s.blkAll) { const o = get(s, b); o.dec = true; if (s.endAt && s.blkDone && s.blkDone[b] === true) o.fin = true; if (!o.t) o.t = s.endLocal || s.startLocal || ''; } }
-  for (const s of S.sess) { if ((s.blkAll || []).length) continue; const c = PG_TR.get(s.id); if (!c) continue; for (const b in c.dist) { const o = get(s, b); o.m += c.dist[b]; if (!o.t) o.t = s.endLocal || s.startLocal || ''; } }
+  for (const s of S.sess) { if (!(s.blkAll || []).length) continue; for (const b of s.blkAll) { const o = get(s, b); if (!o.k) continue; o.dec = true; if (s.endAt && s.blkDone && s.blkDone[b] === true) o.fin = true; if (!o.t) o.t = s.endLocal || s.startLocal || ''; } }
+  for (const s of S.sess) { if ((s.blkAll || []).length) continue; const c = PG_TR.get(s.id); if (!c) continue; for (const b in c.dist) { const o = get(s, b); if (!o.k) continue; o.m += c.dist[b]; if (!o.t) o.t = s.endLocal || s.startLocal || ''; } }
   const out = new Map();
-  for (const o of raw.values()) { o.auto = o.fin ? 'done' : o.dec ? 'draft' : o.n >= PGA.N || o.m >= PGA.M ? (o.open ? 'draft' : 'done') : ''; out.set(o.k, o); }   // v0.2.28: 고른 블록 = 다 끝남이면 조사완료, 아니면 조사 중
+  for (const o of raw.values()) { o.auto = !o.ex ? '' : o.fin ? 'done' : o.dec ? 'draft' : o.n >= PGA.N || o.m >= PGA.M ? (o.open ? 'draft' : 'done') : ''; out.set(o.k, o); }   // v0.2.28: 고른 블록 = 다 끝남이면 조사완료, 아니면 조사 중
   for (const k in PG.ov) if (!out.has(k)) { const a = k.split('|'); out.set(k, { k, b: a[3], band: a[1], open: false, t: PG.ov[k].t || '', n: 0, m: 0, nm: pgKeyNm(k), auto: '', noRaw: true }); }
   for (const o of out.values()) {
     const ov = PG.ov[o.k], st = ov ? ov.st : o.auto;
@@ -2302,7 +2305,7 @@ function pgSetOv(k, st) {   // st: 'done' | 'no' | null(자동)
 }
 function pgItems() {   // 내 블록 기록: 이 폰 자료 + 시트에 있는 내 기록 + 내 수정
   const loc = pgLocal(), out = [];
-  for (const o of loc.values()) out.push({ k: o.k, b: o.b, n: o.n, m: o.m, auto: o.auto, raw: !o.noRaw, dec: !!o.dec, srv: PG.mine.get(o.k) });
+  for (const o of loc.values()) out.push({ k: o.k, b: o.b, n: o.n, m: o.m, auto: o.auto, raw: !o.noRaw, dec: !!o.dec, unx: !o.ex && !!o.unx, srv: PG.mine.get(o.k) });
   for (const [k, x] of PG.mine) if (!loc.has(k)) out.push({ k, b: x.b, n: null, m: null, auto: x.kd === '수동' ? '' : (x.s === 'no' || x.ns === 'no' ? '' : (x.s || x.ns)), raw: false, srv: x });
   return out.sort((a, b) => b.k.split('|').slice(0, 3).join('|').localeCompare(a.k.split('|').slice(0, 3).join('|')) || (+a.b - +b.b) || a.b.localeCompare(b.b));
 }
@@ -2312,6 +2315,7 @@ function pgPanel() {
   const cur = selBlk != null ? String(selBlk) : '';
   let h = `<div class="card"><div class="row" style="display:flex;align-items:center;gap:8px"><b style="flex:1">지도에 진행 현황 표시</b><button class="btn sm${pgV ? ' p' : ''}" id="pgV">${pgV ? '켜짐' : '꺼짐'}</button></div>
     <div class="note">아쿠아 = 주간 조사완료 · 코랄 = 야간 조사완료 · 빨간 점선 = 찍는 중 · 블록 번호 밑 = 조사원 번호<br>
+    <b>다운로드나 공유를 1번 이상 한 구간만</b> 지도에 올라갑니다(조사 시작·끝만으로는 안 나옴).<br>
     자동 판정: 조사 시작 때 고른 블록은 [조사 끝]에서 '다 끝남'이면 조사완료, '남음'·조사 중이면 빨간 점선. 블록을 안 고른 예전 구간은 그 블록에서 사진 ${PGA.N}장 이상 또는 블록 안쪽(경계 ${PGA.D}m 넘게)으로 ${PGA.M}m 이상 걸으면 조사완료. 경계 도로에서 위치가 옆 블록으로 넘어간 것은 빠집니다.<br>
     마지막으로 받은 시각 ${PG.at ? esc(pgT(PG.at)) : '없음'}${q ? ` · 아직 못 보낸 ${q}건` : ''}${PG.err ? `<br><b style="color:#b91c1c">연결 오류: ${esc(PG.err)}</b>` : ''}</div></div>
     <div class="card"><b>블록 넣기</b> <span style="font-size:12px;color:var(--g6)">— 차가 없어 사진이 적거나 없는 블록을 조사완료로</span>
@@ -2322,7 +2326,7 @@ function pgPanel() {
   if (!it.length) h += '<div class="note">아직 기록이 없습니다.</div>';
   for (const x of it) {
     const ov = PG.ov[x.k], st = ov ? ov.st : '';
-    const autoTxt = x.raw ? (x.auto === 'done' ? '조사완료' : x.auto === 'draft' ? (x.dec ? '남음·조사 중' : '찍는 중') : '기준 미달(표시 안 함)') : x.srv && x.srv.kd !== '수동' ? '시트 기록 ' + (x.auto === 'done' ? '조사완료' : x.auto === 'draft' ? '찍는 중' : '') : '폰에 자료 없음';
+    const autoTxt = x.raw ? (x.auto === 'done' ? '조사완료' : x.auto === 'draft' ? (x.dec ? '남음·조사 중' : '찍는 중') : x.unx ? '아직 안 내보냄(다운로드·공유하면 표시)' : '기준 미달(표시 안 함)') : x.srv && x.srv.kd !== '수동' ? '시트 기록 ' + (x.auto === 'done' ? '조사완료' : x.auto === 'draft' ? '찍는 중' : '') : '폰에 자료 없음';
     const info = x.n != null && x.raw && x.dec ? `사진 ${x.n} · 조사 시작 때 고른 블록` : x.n != null && x.raw ? `사진 ${x.n} · 안쪽 ${x.m >= 1000 ? (x.m / 1000).toFixed(1) + 'km' : Math.round(x.m) + 'm'}` : x.srv && x.srv.kd !== '수동' ? '폰에서 정리한 기록(시트)' : '직접 넣은 블록';
     h += `<div class="card pgi" style="padding:8px 10px"><div style="display:flex;gap:6px;align-items:baseline"><b>블록 ${esc(x.b)}</b><span style="font-size:12.5px">${esc(pgKeyNm(x.k))}</span><span style="flex:1"></span><span style="font-size:11.5px;color:${st === 'no' ? '#b91c1c' : st ? '#047857' : 'var(--g6)'};font-weight:700">${st === 'no' ? '미조사(직접)' : st ? '조사완료(직접)' : '자동'}</span></div>
       <div style="font-size:11.5px;color:var(--g6);margin:2px 0 5px">${esc(info)} · 자동 판정: ${esc(autoTxt)}${ov && ov.t ? ' · 고친 시각 ' + esc(pgT(ov.t)) : ''}</div>
